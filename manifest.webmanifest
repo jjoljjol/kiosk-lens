@@ -1,0 +1,25 @@
+{
+  "name": "카메라로 키오스크 화면 읽어 주는 도우미 · AIorSI",
+  "short_name": "키오스크 렌즈",
+  "description": "Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#4338ca",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
