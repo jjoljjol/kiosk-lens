@@ -4,7 +4,7 @@
 
 - 라이브: https://jjoljjol.github.io/kiosk-lens/
 - 집에서 미리 연습하기(짝꿍 앱): https://jjoljjol.github.io/kiosk-practice/
-- 브랜드: AIorSI · 버전 0.2.3 (MVP · Phase 1.5)
+- 브랜드: AIorSI · 버전 0.2.4 (MVP · Phase 1.5)
 - 서버 없음 · 정적 GitHub Pages · 빌드 없음
 
 ## 두 단계 분석 구조
@@ -25,7 +25,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 ## 화면 흐름
 
 1. **홈** — 큰 버튼 4개(`카메라로 찍어서 물어보기` / `사진 올리기` / `키오스크 단어 사전` / `AI 키 설정(고급)`) + 상단 고지 배너 + `집에서 미리 연습하기 →` 링크. 하단에 숨김 광고 자리 1개.
-2. **촬영(`#/capture`)** — 후면 카메라(`getUserMedia`, `facingMode: environment`) 실시간 미리보기 + 가이드 프레임 + 찍기 버튼. 권한 거부·미지원·카메라 없음이면 사진 올리기로 자연 폴백 안내. `<input type="file" accept="image/*" capture="environment">` + 드래그&드롭. 촬영·업로드 즉시 캔버스로 긴 변 최대 1600px 축소 + 대비 자동 강화(2%~98% 휘도 스트레치). 광고 0.
+2. **촬영(`#/capture`)** — 후면 카메라(`getUserMedia`, `facingMode: environment`) 실시간 미리보기 + 가이드 프레임 + 찍기 버튼. 권한 거부·미지원·카메라 없음이면 사진 올리기로 자연 폴백 안내. `<input type="file" accept="image/*" capture="environment">` + 드래그&드롭. 촬영·업로드 즉시 캔버스로 긴 변 최대 1600px 색상 그대로 축소(메모리 전용)하고, OCR 전처리·다중 패스는 `ocr.js`가 맡습니다. 광고 0.
 3. **분석 중** — 진행률 막대, 첫 1회만 엔진을 내려받는다는 안내. 광고 0.
 4. **결과(`#/result`)** — ① 지금 이 화면은? ② 지금 하실 일(가장 큰 카드 + 노란/검정 `지금 이걸` 배지 + 누르지 마세요) ③ 화면에 보이는 버튼들(읽힌 글자 → 쉬운 뜻 → 누르면 일어나는 일 → 팁, 흐릿한 항목은 접힘) ④ 조심하세요 ⑤ `다음엔 뭘 눌러요?` / `다시 찍기` / `단어 사전에서 찾기` / `직접 버튼 이름 입력` 폴백 + 선택적 AI 카드. 글자를 못 읽으면 3갈래 폴백 안내. 사진 미보관. 광고 0.
 5. **단어 사전(`#/dictionary`, `dictionary.html` 리디렉트)** — 카테고리 7종 칩 + 검색 + 항목별 뜻·효과·팁·🔊. 하단에 숨김 광고 자리 1개.
@@ -45,9 +45,9 @@ L2 제공사(어댑터 3종, `vision.js`):
 |---|---|
 | `app-core.js` | `normalizeOcr`(0↔O, 1/l/I, rn↔m, 전각, 자모 합성), `matchDictionary`(부분 문자열 + 자모 편집거리 + OCR 단어 신뢰도 가중, 상위 N), `detectStage`/`nextStage`/`fallbackStage`, `buildVisionPrompt`, `buildVisionRequest`(3개 제공사), `extractVisionText`, `parseVisionResponse`, `dictValidate`, `stageValidate`, `fitSize`, `maskKey`, `spokenSummary` |
 | `vision.js` | BYOK 어댑터 `askVision({ provider, apiKey, model, imageBase64, mime, fetchImpl, signal, timeoutMs })` — fetch 주입식, 15초 타임아웃, 취소, JSON 실패 1회 재시도 |
-| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 결과 단어·신뢰도 평탄화 |
+| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 전처리(`buildOcrCanvas`: 휘도 + 2~98% 대비 스트레치, 유채색 픽셀은 최소 채널 `min(R,G,B)` + 반전 패스), 다중 패스 OCR(PSM SINGLE_BLOCK → 필요 시 AUTO 레이아웃 패스, bbox 중복 제거 병합), 결과 단어·신뢰도 평탄화 |
 | `app.js` | 상태·라우팅·카메라·TTS·설정 적용·데이터 로드(시작점, `app-part3.js`를 불러 시작) |
-| `app-part2.js` | 캔버스 축소·대비 강화, OCR 분석 흐름, 결과 카드 렌더링, 직접 검색. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
+| `app-part2.js` | 캔버스 축소(색상 유지), OCR 분석 흐름, 결과 카드 렌더링, 직접 검색. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
 | `app-part3.js` | BYOK AI 전송·결과 카드, 단어 사전 화면, 설정 화면, 이벤트 연결, 시작(`startApp`) |
 
 ## `vendor/ocr/` (자체 호스팅 고정 · CDN 없음)
@@ -85,10 +85,18 @@ python3 -m http.server 8080     # http://localhost:8080/
 node --test                     # 단위 테스트
 ```
 
-## 캐시 버스팅 · Service Worker (v0.2.3)
+## OCR 전처리 · 다중 패스 (v0.2.4)
 
-- 정적 자산 버전 쿼리 `?v=0.2.3`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
-- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.3`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
+- **Tesseract.js v6 기본 PSM은 `SINGLE_BLOCK(6)`**: 화면 전체를 한 덩어리 글자로만 보고 페이지 레이아웃 분석을 건너뛰어, 색색의 헤더·하단 버튼 줄(파란 바 위 흰 `주문하기`, 주황 버튼 위 흰 `결제하기`, 회색 버튼 `취소`)을 아예 읽지 못했습니다. `recognize()` 호출마다 `tessedit_pageseg_mode`를 명시합니다.
+- **1차 패스(빠름)**: 휘도 + 2%~98% 대비 스트레치(기존과 같은 모양) 이미지를 `SINGLE_BLOCK`으로 읽습니다. 결과에 `결제·주문·취소·확인·다음·이전·처음·시작·건너뛰기·매장·포장·접수·수납·발급·선택` 같은 동작 낱말이 하나도 없을 때만 2차 패스를 돕니다(속도 저하 최소화).
+- **2차 패스(반전 · 채널 대비)**: 유채색 픽셀은 가장 어두운 채널 `min(R,G,B)`로 회색조를 만들고 반전해, 채도 높은 주황/파랑/빨강/노랑 버튼 위 흰 글씨를 **검정 글씨 on 흰 바탕**으로 바꾼 뒤 `AUTO(3)` 레이아웃 모드로 읽습니다. 빨간/파란 가격 글씨도 배경과 대비가 크게 살아납니다.
+- **병합**: 두 패스의 줄을 bbox 겹침 비율(50% 이상)으로 맞춰, 1차가 이미 읽은 줄은 버리고 2차에서 새로 찾은 줄(예: `주문하기`, `취소`, `결제하기`)만 더합니다. 그래서 `reviewer_white`(깨끗한 2열 화면)·`kiosk_sample`(`card_receipt`)은 1차 그대로 끝나고, 색 버튼 화면만 2차 패스가 보강합니다.
+- **가격 파싱**: OCR이 빨간 가격의 `원`을 `2!`·`7!`·`2` 등으로 잘못 읽어도(`8,9002!`, `4,5007!`, `2,5002`, `2.500원`), 천 단위 쉼표/점 묶음을 가격으로 읽어 메뉴 카드에 붙입니다. 이름 줄과 가격 줄이 따로 떨어진 경우도 순서대로 짝지어 붙입니다.
+
+## 캐시 버스팅 · Service Worker (v0.2.4)
+
+- 정적 자산 버전 쿼리 `?v=0.2.4`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
+- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.4`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
 - 요청 전략: 앱 셸(HTML·CSS·JS·JSON·매니페스트·아이콘)은 **network-first**(`cache: 'no-cache'`로 재검증, 오프라인일 때만 캐시 폴백 · 내비게이션은 `index.html` 폴백), 대용량 고정 자산 `vendor/ocr/`만 **cache-first**. `vendor/ocr/tesseract.esm.min.js`의 지연 import는 고정 자산이라 쿼리를 붙이지 않습니다.
 
 ## 테스트 구성 (`tests/`)
@@ -97,7 +105,9 @@ node --test                     # 단위 테스트
 - `vision.test.js` — fetch 주입식 어댑터(성공·재시도·실패·타임아웃·취소·키 비노출)
 - `ocr.test.js` — Tesseract 설정·자산 해시·단어 평탄화
 - `no-network.test.js` — L1 fetch/XHR 부재, L2 도메인 제한, 광고 자리, 프라이버시 문구, PWA 자산, 실명·개인정보 부재
-- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.3`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
+- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.4`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
+- `regression-ocr.test.js`·`regression-pr4.test.js` — OCR 매칭 결함 5건, 정적 품절 제거·핵심 카드·`cart_confirm`·가격 추출 회귀
+- `regression-pr6.test.js` — 실제 컬러 버튼 화면(파란 헤더 `주문하기`, 주황 `결제하기`, 회색 `취소`, 빨간 가격 4개) OCR 재현 텍스트·전처리(`grayValue`·`stretchLut`·`hasActionWord`)·다중 패스 병합(`mergeOcrResults`)·가격 파싱(`8,9002!` 등) 회귀
 
 ## 라이선스
 

@@ -290,8 +290,9 @@ function mergeCompoundResults(results, normText, items) {
   return results.filter((r) => !removed.has(r));
 }
 
-// Price token, tolerant of OCR separator noise ("2,.500원", "8,900 원").
-const PRICE_RE = /\d[\d.,\s]*?\s*원/g;
+// Price token: "3,500원" or "8,900 원" as read; also a thousands-grouped number whose
+// trailing "원" OCR mangled differently ("8,9002!", "4,5007!", "2,5002", "2.500원", "2,500").
+const PRICE_RE = /\d[\d.,]*\s*원|\d{1,3}(?:[,.]\d{3})+/g;
 
 function formatPrice(raw) {
   const digits = String(raw == null ? '' : raw).replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
@@ -386,6 +387,21 @@ function attachPrices(results, rawText) {
         break;
       }
     }
+  }
+
+  // Pass 3: OCR groups all menu names in one column and all prices in a separate block
+  // ("아메리카노 / 카페라떼 / ... / 3,500원 / 4,500원 / ..."). Pair the remaining unpriced
+  // menu cards with the remaining price-only lines in reading order when the counts match.
+  const orderedNames = [];
+  for (const d of info) for (const r of d.hits) if (!orderedNames.includes(r)) orderedNames.push(r);
+  const leftoverNames = orderedNames.filter((r) => !r.price);
+  const leftoverPrices = [];
+  for (const d of info) {
+    if (!d.prices.length || d.hits.length || PAY_LINE_RE.test(d.line)) continue;
+    for (const p of d.prices) leftoverPrices.push(p);
+  }
+  if (leftoverNames.length && leftoverNames.length === leftoverPrices.length) {
+    leftoverNames.forEach((r, k) => setPrice(r, leftoverPrices[k].price));
   }
   return results;
 }
