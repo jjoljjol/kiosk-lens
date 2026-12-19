@@ -1,14 +1,15 @@
-// kiosk-lens Service Worker — v0.2.5
+// kiosk-lens Service Worker — v0.2.7
 // · App shell (HTML/CSS/JS/JSON/manifest/icons): network-first, cache only as offline fallback
 //   so returning visitors always get the newest deployment.
 // · Large OCR engine assets (vendor/ocr/): cache-first (they are pinned and content-verified).
-const CACHE = 'aiorsi-kiosk-lens-v0.2.5';
+const CACHE = 'aiorsi-kiosk-lens-v0.2.7';
 const SHELL = [
   './', './index.html',
-  './styles.css?v=0.2.5',
-  './app.js?v=0.2.5', './app-part2.js?v=0.2.5', './app-part3.js?v=0.2.5',
-  './app-core.js?v=0.2.5', './vision.js?v=0.2.5', './ocr.js?v=0.2.5',
-  './data/kiosk-dictionary.json?v=0.2.5', './data/kiosk-dictionary-extra.json?v=0.2.5', './data/stage-rules.json?v=0.2.5',
+  './styles.css?v=0.2.7',
+  './app.js?v=0.2.7', './app-part2.js?v=0.2.7', './app-part3.js?v=0.2.7',
+  './app-core.js?v=0.2.7', './app-core-match.js?v=0.2.7', './app-core-vision.js?v=0.2.7',
+  './vision.js?v=0.2.7', './ocr.js?v=0.2.7', './ocr-regions.js?v=0.2.7',
+  './data/kiosk-dictionary.json?v=0.2.7', './data/kiosk-dictionary-extra.json?v=0.2.7', './data/stage-rules.json?v=0.2.7',
   './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
   './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/tesseract-core-lstm.wasm.js',
   './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',

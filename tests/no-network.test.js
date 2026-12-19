@@ -17,12 +17,12 @@ function codeLines(src) {
 }
 
 test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
-  const core = codeLines(read('app-core.js'));
+  const core = codeLines(read('app-core.js') + '\n' + read('app-core-match.js') + '\n' + read('app-core-vision.js'));
   assert.ok(!/\bfetch\s*\(/.test(core), 'app-core must not call fetch');
   assert.ok(!/XMLHttpRequest/.test(core), 'app-core must not use XMLHttpRequest');
   assert.ok(hostsIn(core).every((h) => PROVIDER_HOSTS.includes(h)), `app-core hosts: ${hostsIn(core)}`);
 
-  const ocr = read('ocr.js');
+  const ocr = read('ocr.js') + '\n' + read('ocr-regions.js');
   assert.ok(!/\bfetch\s*\(/.test(ocr), 'ocr.js must not call fetch');
   assert.ok(!/XMLHttpRequest/.test(ocr), 'ocr.js must not use XMLHttpRequest');
   assert.deepEqual(hostsIn(ocr), [], 'ocr.js has no remote URLs');
@@ -32,7 +32,7 @@ test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
   const fetches = [...app.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(fetches.length > 0, 'dictionary/rules are loaded from same-origin static files');
   for (const arg of fetches) {
-    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.5'$/, `unexpected fetch(${arg})`);
+    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.7'$/, `unexpected fetch(${arg})`);
   }
   assert.deepEqual(hostsIn(app), [], 'app.js has no remote URLs (only the injected provider adapter does)');
 });
@@ -47,7 +47,7 @@ test('L2 vision.js only reaches the three provider domains, through the injected
   assert.deepEqual(hostsIn(vision), [], 'no hard-coded URLs in vision.js');
 
   // Endpoints built in app-core are exactly the three providers.
-  const core = codeLines(read('app-core.js'));
+  const core = codeLines(read('app-core.js') + '\n' + read('app-core-match.js') + '\n' + read('app-core-vision.js'));
   const urls = [...core.matchAll(/https:\/\/[a-z0-9.-]+\/[^\s'`"$]*/gi)].map((m) => m[0]);
   assert.ok(urls.some((u) => u.startsWith('https://generativelanguage.googleapis.com/v1beta/models/')));
   assert.ok(urls.some((u) => u === 'https://api.openai.com/v1/chat/completions'));
@@ -55,17 +55,22 @@ test('L2 vision.js only reaches the three provider domains, through the injected
   for (const host of hostsIn(core)) assert.ok(PROVIDER_HOSTS.includes(host), host);
 });
 
-test('index.html: only AdSense script is external; links are same-origin, kiosk-practice and GitHub', () => {
+test('index.html: no AdSense script/meta; links are same-origin, kiosk-practice and GitHub', () => {
   const html = read('index.html');
   const external = [...html.matchAll(/(?:href|src)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]);
-  const allowedHosts = new Set(['jjoljjol.github.io', 'github.com', 'pagead2.googlesyndication.com']);
+  const allowedHosts = new Set(['jjoljjol.github.io', 'github.com']);
   for (const url of external) {
     assert.ok(allowedHosts.has(new URL(url).host), `unexpected external URL ${url}`);
   }
   assert.ok(external.some((u) => u === 'https://jjoljjol.github.io/kiosk-practice/'), 'link to kiosk-practice home');
   assert.ok(html.includes('집에서 미리 연습하기'));
-  assert.ok(html.includes('pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'));
-  assert.deepEqual(hostsIn(html).filter((h) => !['jjoljjol.github.io', 'github.com', 'pagead2.googlesyndication.com', 'schema.org'].includes(h)), []);
+  // v0.2.7: the AdSense script and meta were removed; only the local module script runs.
+  assert.ok(!/adsbygoogle/i.test(html), 'no adsbygoogle script');
+  assert.ok(!/google-adsense-account/i.test(html), 'no adsense account meta');
+  assert.ok(!/<script[^>]*src="https?:\/\//i.test(html), 'no external script tag');
+  const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(scripts, ['./app.js?v=0.2.7']);
+  assert.deepEqual(hostsIn(html).filter((h) => !['jjoljjol.github.io', 'github.com', 'schema.org'].includes(h)), []);
 });
 
 test('ads: exactly two hidden slots (home bottom, dictionary bottom) and none on capture/analyzing/result/settings', () => {
@@ -122,8 +127,8 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   const sw = read('sw.js');
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.5', './app.js?v=0.2.5', './app-part2.js?v=0.2.5', './app-part3.js?v=0.2.5', './app-core.js?v=0.2.5', './vision.js?v=0.2.5', './ocr.js?v=0.2.5',
-    './data/kiosk-dictionary.json?v=0.2.5', './data/kiosk-dictionary-extra.json?v=0.2.5', './data/stage-rules.json?v=0.2.5',
+    './index.html', './styles.css?v=0.2.7', './app.js?v=0.2.7', './app-part2.js?v=0.2.7', './app-part3.js?v=0.2.7', './app-core.js?v=0.2.7', './vision.js?v=0.2.7', './ocr.js?v=0.2.7',
+    './data/kiosk-dictionary.json?v=0.2.7', './data/kiosk-dictionary-extra.json?v=0.2.7', './data/stage-rules.json?v=0.2.7',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
     './privacy.html', './terms.html',

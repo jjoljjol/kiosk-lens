@@ -2,14 +2,15 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-} from './app-core.js?v=0.2.5';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.5';
+  extractPaymentAmount, extractSoldOutMenus, soldOutWarning, RED_BADGE_WARNING, AMOUNT_UNREADABLE, sourceDimensions,
+} from './app-core.js?v=0.2.7';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.7';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
-  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js?v=0.2.5';
+  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto,
+} from './app.js?v=0.2.7';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -33,7 +34,8 @@ async function canvasToJpeg(canvas, quality, cleanup) {
 }
 
 async function processBitmap(bitmap, maxSide, quality) {
-  const { width, height } = fitSize(bitmap.width || 1, bitmap.height || 1, maxSide);
+  const source = sourceDimensions(bitmap);
+  const { width, height } = fitSize(source.width, source.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -90,15 +92,21 @@ function buildResult(ocr) {
   const blurry = matches.filter((m) => !primary.includes(m));
   const normalizedLength = normalizeOcr(text).length;
   const lineCount = String(text).split(/\r?\n/).filter((s) => s.trim()).length;
+  const lines = (ocr && Array.isArray(ocr.lines)) ? ocr.lines : [];
+  const redBadgeSeen = Boolean(ocr && ocr.redBadgeSeen);
   // Thin-OCR honesty: sparse readings (few characters or cards) get a lowered stage confidence.
-  const stage = detectStage(matches, state.rules, { textLength: normalizedLength, cardCount: primary.length, lineCount });
+  const stage = detectStage(matches, state.rules, { textLength: normalizedLength, cardCount: primary.length, lineCount, redBadgeSeen });
+  const soldOutMenus = extractSoldOutMenus({ text, lines, matches, dict: state.dict });
+  const pay = extractPaymentAmount(text, { stageId: stage.stageId });
+  const paymentAmount = pay && pay.amount ? pay.amount : '';
+  const paymentUnreadable = Boolean(pay && pay.unreadable && !paymentAmount);
   const cart = extractCartInfo(text);
   const payButtonWord = payButtonWordFrom(matches);
   const meanConf = Math.round(Number(ocr && ocr.confidence) || 0);
   const lowText = meanConf > 0 && meanConf < LOW_TEXT_CONF && primary.length === 0;
   const noText = (primary.length === 0 && blurry.length === 0) || lowText;
   const passes = Number.isFinite(Number(ocr && ocr.passes)) ? Number(ocr.passes) : null;
-  return { text, tokens, matches, primary, blurry, stage, cart, payButtonWord, meanConf, normalizedLength, lineCount, passes, noText, lowText, ocrUnsupported: false, errorNote: '' };
+  return { text, tokens, matches, primary, blurry, stage, cart, payButtonWord, paymentAmount, paymentUnreadable, soldOutMenus, redBadgeSeen, meanConf, normalizedLength, lineCount, passes, noText, lowText, ocrUnsupported: false, errorNote: '' };
 }
 
 async function analyzePhoto(photo) {
@@ -146,6 +154,7 @@ async function analyzePhoto(photo) {
 async function takePhoto() {
   const video = $('camera-video');
   if (!video || !video.videoWidth) return;
+  // video.width/height are 0 (no width/height attributes); processBitmap prefers videoWidth/videoHeight.
   try {
     setCameraStatus('');
     const shot = await processBitmap(video, CAPTURE_MAX_SIDE, 0.9);
@@ -184,12 +193,16 @@ function resultText(result) {
   if (!result) return '';
   if (result.noText) return '글자를 못 읽었어요. 화면을 가까이 밝게 다시 찍어 보세요. 아래에서 버튼 이름을 직접 적어 찾을 수도 있어요.';
   const base = spokenSummary(result.stage);
+  const extra = [];
   if (result.cart) {
     const cta = result.payButtonWord || '결제하기';
     const detail = result.cart.text ? ` ${result.cart.text}.` : '';
-    return `${base} 장바구니에 담은 내용을 확인한 뒤 ${cta}를 누르세요.${detail}`.trim();
+    extra.push(`장바구니에 담은 내용을 확인한 뒤 ${cta}를 누르세요.${detail}`.trim());
   }
-  return base;
+  if (result.paymentAmount) extra.push(`결제 금액은 ${result.paymentAmount}이에요.`);
+  else if (result.paymentUnreadable) extra.push(AMOUNT_UNREADABLE);
+  for (const s of result.soldOutMenus || []) extra.push(soldOutWarning(s.name));
+  return [base, ...extra].join(' ').replace(/\s+/g, ' ').trim();
 }
 
 const ACTION_LABEL = { press: '누르기', avoid: '누르지 마세요', neutral: '알아 두세요' };
@@ -210,6 +223,14 @@ function renderMatchCard(m) {
   if (item) {
     body.append(el('span', `ocr-meta ${action}`, ACTION_LABEL[action] || ''));
     if (m.price) body.append(el('p', 'price', `가격: ${m.price}`));
+    // v0.2.6: total payment amount on the total card (or the honest "could not read" line).
+    if (m.id === 'order-total' && state.result) {
+      if (state.result.paymentAmount) body.append(el('p', 'price', `결제 금액: ${state.result.paymentAmount}`));
+      else if (state.result.paymentUnreadable) body.append(el('p', 'price', AMOUNT_UNREADABLE));
+    }
+    if (state.result && (state.result.soldOutMenus || []).some((s) => s.id && s.id === m.id)) {
+      body.append(el('p', 'warning', '품절된 메뉴예요. 누를 수 없어요. 다른 메뉴를 고르세요.'));
+    }
     // Show the button that is actually on screen (결제하기 vs 주문하기) instead of assuming one.
     let meaning = item.meaning;
     if (m.id === 'cart' && state.result && state.result.payButtonWord) {
@@ -259,10 +280,25 @@ function renderResult() {
     }
   }
 
+  // v0.2.6: payment amount line and sold-out menu warnings (synthetic fixture verified).
+  const payLine = r.paymentAmount ? `결제 금액: ${r.paymentAmount}` : (r.paymentUnreadable ? AMOUNT_UNREADABLE : '');
+  const paySummary = $('payment-summary');
+  if (paySummary) {
+    paySummary.textContent = payLine;
+    paySummary.hidden = !payLine || r.noText;
+  }
+  const soldWarnings = (r.soldOutMenus || []).map((s) => soldOutWarning(s.name));
+  const soldNames = (r.soldOutMenus || []).map((s) => s.name).filter(Boolean);
+
   // ② 지금 하실 일
   const nowList = $('now-list');
   nowList.textContent = '';
-  const pressNow = st.pressNow && st.pressNow.length ? st.pressNow : ['화면을 다시 찍어 보세요'];
+  let pressNow = st.pressNow && st.pressNow.length ? st.pressNow.slice() : ['화면을 다시 찍어 보세요'];
+  if (soldNames.length) {
+    // Sold-out menus are removed from "지금 할 일" and warned about instead.
+    const kept = pressNow.filter((t) => !soldNames.some((n) => String(t).includes(n)));
+    pressNow = kept.length ? kept : ['품절되지 않은 다른 메뉴를 고르세요'];
+  }
   pressNow.forEach((text, idx) => {
     const li = el('li');
     if (idx === 0) li.append(el('span', 'badge-now', '지금 이걸'));
@@ -272,6 +308,11 @@ function renderResult() {
     if (nowSb) li.append(nowSb);
     nowList.append(li);
   });
+  if (payLine && !r.noText) {
+    const li = el('li', 'now-amount');
+    li.append(el('span', 'badge-now', '금액'), el('span', 'now-text', payLine));
+    nowList.append(li);
+  }
   const avoidBox = $('now-avoid');
   avoidBox.textContent = '';
   if (r.noText) {
@@ -283,7 +324,9 @@ function renderResult() {
       const it = dictItem(m.id);
       if (it && it.action === 'avoid' && visibleStageAvoids([it.label], r.text).length && !avoid.some((a) => a.includes(it.label))) avoid.push(it.label);
     }
-    const unique = [...new Set(avoid)];
+    const front = [...soldWarnings];
+    if (st.redBadgeNotice) front.push(RED_BADGE_WARNING);
+    const unique = [...new Set([...front, ...avoid])];
     if (!unique.length) {
       avoidBox.hidden = true;
     } else {
@@ -299,7 +342,15 @@ function renderResult() {
   const list = $('button-list');
   list.textContent = '';
   for (const m of r.primary) list.append(renderMatchCard(m));
-  if ($('no-buttons')) $('no-buttons').hidden = r.primary.length > 0;
+  // v0.2.6: the total card is always shown when the amount (or its unreadable notice) is known.
+  if (payLine && !r.noText && !r.primary.some((m) => m.id === 'order-total')) {
+    const li = el('li');
+    const body = el('div', 'btn-body');
+    body.append(el('p', 'ocr-text', '“총 결제금액”'), el('p', 'price', payLine));
+    li.append(body);
+    list.append(li);
+  }
+  if ($('no-buttons')) $('no-buttons').hidden = r.primary.length > 0 || Boolean(payLine && !r.noText);
   const blurryList = $('blurry-list');
   blurryList.textContent = '';
   for (const m of r.blurry) blurryList.append(renderMatchCard(m));
@@ -311,7 +362,12 @@ function renderResult() {
   // ④ 조심하세요
   const warnList = $('warn-list');
   warnList.textContent = '';
-  const warns = ['주민번호·카드번호·비밀번호가 보이면 찍지 말고 직원에게 물어보세요.', '“카드 등록”·“자동 결제”는 직원에게 물어보세요.']; 
+  const warnFront = [];
+  if (!r.noText) {
+    for (const w of soldWarnings) warnFront.push(w);
+    if (st.redBadgeNotice) warnFront.push(RED_BADGE_WARNING);
+  }
+  const warns = [...warnFront, '주민번호·카드번호·비밀번호가 보이면 찍지 말고 직원에게 물어보세요.', '“카드 등록”·“자동 결제”는 직원에게 물어보세요.']; 
   if (!r.noText) {
     for (const m of r.matches) {
       const it = dictItem(m.id);
@@ -403,5 +459,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.5';
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.7';
 export { compressToJpeg, loadImageElement, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };

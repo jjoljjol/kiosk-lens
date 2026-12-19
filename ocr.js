@@ -22,34 +22,21 @@ export const OCR_ASSETS = [
 // dark-on-white and are laid out as their own blocks.
 export const OCR_PSM = Object.freeze({ singleBlock: '6', auto: '3', singleLine: '7' });
 export const OCR_MAX_SIDE = 1600;
-export const OCR_STRETCH = Object.freeze({ trim: 0.02 });
-// Pixels at least this saturated (max-min channel) count as "colored" in the channel-contrast pass.
-export const COLOR_SATURATION_MIN = 48;
 
-// Colored/gray button-region pass (v0.2.5). Large bold white-on-color buttons and red 품절 badges
-// are routinely dropped by page-level Tesseract passes (PSM 3/6/11), so each button-like region
-// is cropped, binarized with inverted polarity (white letters -> dark ink) and read with PSM 7.
-export const COLOR_REGION = Object.freeze({
-  minAreaRatio: 0.0025,
-  maxRegions: 8,
-  minWidth: 40,
-  minHeight: 24,
-  maxAreaRatio: 0.30,
-  maxHeightRatio: 0.45,
-  grayLumMin: 90,
-  grayLumMax: 248,
-  grayNeutral: 24,
-  minFillRatio: 0.40,
-  pad: 6,
-  margin: 12,
-  smallHeight: 90,
-  smallScale: 2,
-  scale: 1.25,
-  textLumMin: 160,
-  inkLumMax: 110,
-  lightTextSatRatio: 0.12,
-  edgeGuard: 6,
-});
+
+// Region detection helpers (detectButtonRegions, binarizeRegionCrop, edgeGuard shield, floodOutside),
+// the min(R,G,B) channel-contrast gray helpers and multi-pass merging live in ocr-regions.js.
+import {
+  COLOR_REGION, luminance, grayValue, stretchLut,
+  mergeOcrResults, meanConfidence, buttonMaskClass, colorProfile, isStrongRed,
+  binarizeRedTextCrop, binarizeDarkTextCrop, detectButtonRegions, floodOutside, binarizeRegionCrop,
+} from './ocr-regions.js?v=0.2.7';
+export {
+  OCR_STRETCH, COLOR_SATURATION_MIN, COLOR_REGION, luminance, grayValue, stretchLut,
+  bboxOverlapRatio, mergeOcrResults, buttonMaskClass, colorProfile, isStrongRed, binarizeRedTextCrop, binarizeDarkTextCrop,
+  detectButtonRegions, floodOutside, binarizeRegionCrop,
+} from './ocr-regions.js?v=0.2.7';
+
 // A first pass with fewer normalized characters than this (or a single line) is "thin" OCR:
 // the app must not claim high stage confidence on it and should try the layout/color passes.
 export const THIN_OCR_MIN_CHARS = 25;
@@ -188,40 +175,6 @@ export function collectLines(data) {
 
 // ---------- preprocessing (pure helpers + canvas) ----------
 
-/** Rec. 601 luminance for one RGB pixel. */
-export function luminance(r, g, b) {
-  return Math.round(0.299 * r + 0.587 * g + 0.114 * b);
-}
-
-/**
- * Grayscale value for one pixel.
- * colorContrast=true: strongly saturated pixels (colored price text, orange/blue/red/yellow
- * buttons and headers) use the darkest channel min(R,G,B) so red/blue text on white and white
- * text on colored backgrounds keep a strong contrast gap. Neutral pixels use luminance.
- */
-export function grayValue(r, g, b, colorContrast) {
-  const lum = luminance(r, g, b);
-  if (!colorContrast) return lum;
-  const mx = Math.max(r, g, b);
-  const mn = Math.min(r, g, b);
-  return (mx - mn) >= COLOR_SATURATION_MIN ? mn : lum;
-}
-
-/** 2%..98% contrast-stretch lookup table from a 256-bin histogram. */
-export function stretchLut(hist, total, trim = OCR_STRETCH.trim) {
-  let lo = 0;
-  let hi = 255;
-  let acc = 0;
-  const totalCount = Math.max(1, Number(total) || 0);
-  for (let v = 0; v < 256; v += 1) { acc += hist[v]; if (acc > totalCount * trim) { lo = v; break; } }
-  acc = 0;
-  for (let v = 255; v >= 0; v -= 1) { acc += hist[v]; if (acc > totalCount * trim) { hi = v; break; } }
-  const span = Math.max(1, hi - lo);
-  const lut = new Uint8Array(256);
-  for (let v = 0; v < 256; v += 1) lut[v] = Math.max(0, Math.min(255, Math.round(((v - lo) / span) * 255)));
-  return lut;
-}
-
 /** Fit {width, height} into maxSide preserving aspect ratio (no upscaling). */
 function fitSide(width, height, maxSide) {
   const w = Math.max(1, Math.round(Number(width) || 1));
@@ -301,11 +254,13 @@ function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.9) {
 }
 
 async function buildRegionCropBlob(srcData, sw, sh, region) {
-  const pad = COLOR_REGION.pad;
-  const x0 = Math.max(0, region.x0 - pad);
-  const y0 = Math.max(0, region.y0 - pad);
-  const x1 = Math.min(sw, region.x1 + pad);
-  const y1 = Math.min(sh, region.y1 + pad);
+  const kind = region.kind || 'filled';
+  const pad = kind === 'red-outline' ? 4 : (kind === 'badge-row' ? 2 : COLOR_REGION.pad);
+  const inset = kind === 'red-outline' ? Math.max(0, Number(region.inset != null ? region.inset : COLOR_REGION.outlineInset) || 0) : 0;
+  const x0 = Math.max(0, region.x0 + inset - pad);
+  const y0 = Math.max(0, region.y0 + inset - pad);
+  const x1 = Math.min(sw, region.x1 - inset + pad);
+  const y1 = Math.min(sh, region.y1 - inset + pad);
   const cw = x1 - x0; const ch = y1 - y0;
   if (cw < 8 || ch < 8) return null;
   const crop = new Uint8ClampedArray(cw * ch * 4);
@@ -313,8 +268,29 @@ async function buildRegionCropBlob(srcData, sw, sh, region) {
     const srcStart = ((y0 + y) * sw + x0) * 4;
     crop.set(srcData.subarray(srcStart, srcStart + cw * 4), y * cw * 4);
   }
-  const gray = binarizeRegionCrop(crop, cw, ch, region.colored);
-  const scale = ch < COLOR_REGION.smallHeight ? COLOR_REGION.smallScale : COLOR_REGION.scale;
+  let gray;
+  if (kind === 'red-outline' || kind === 'red-text') {
+    // White/light button with a red border or red letters: the red pixels are the ink.
+    gray = binarizeRedTextCrop(crop, cw, ch);
+  } else if (kind === 'badge-row') {
+    // The row next to a red badge: dark/gray menu name on a light background, badge area blanked.
+    if (region.hole) {
+      const hx0 = Math.max(0, Math.floor(region.hole.x0) - x0);
+      const hy0 = Math.max(0, Math.floor(region.hole.y0) - y0);
+      const hx1 = Math.min(cw, Math.ceil(region.hole.x1) - x0);
+      const hy1 = Math.min(ch, Math.ceil(region.hole.y1) - y0);
+      for (let y = hy0; y < hy1; y += 1) {
+        for (let x = hx0; x < hx1; x += 1) {
+          const i = (y * cw + x) * 4;
+          crop[i] = 255; crop[i + 1] = 255; crop[i + 2] = 255; crop[i + 3] = 255;
+        }
+      }
+    }
+    gray = binarizeDarkTextCrop(crop, cw, ch);
+  } else {
+    gray = binarizeRegionCrop(crop, cw, ch, region.colored);
+  }
+  const scale = kind === 'badge-row' ? (ch < 60 ? 1.5 : 1) : (ch < COLOR_REGION.smallHeight ? COLOR_REGION.smallScale : COLOR_REGION.scale);
   const margin = COLOR_REGION.margin;
   const cropCanvas = document.createElement('canvas');
   cropCanvas.width = cw; cropCanvas.height = ch;
@@ -394,248 +370,6 @@ async function preparePassBlobs(image) {
   }
 }
 
-// ---------- multi-pass merging (pure, unit-tested) ----------
-
-export function bboxOverlapRatio(a, b) {
-  if (!a || !b) return 0;
-  const ix = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0));
-  const iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
-  const inter = ix * iy;
-  if (!inter) return 0;
-  const areaA = Math.max(1, (a.x1 - a.x0) * (a.y1 - a.y0));
-  const areaB = Math.max(1, (b.x1 - b.x0) * (b.y1 - b.y0));
-  return inter / Math.min(areaA, areaB);
-}
-
-function lineKey(text) {
-  return String(text || '').toLowerCase().replace(/[^0-9a-z가-힣]+/g, '');
-}
-
-/**
- * Merge a second OCR pass into the first without duplicating lines that the first pass
- * already read: a second-pass line is kept only when its bbox does not overlap a kept line
- * (a line read by both passes sits at the same pixels) and its text is new.
- * Returns {text, tokens, lines, confidence}.
- */
-export function mergeOcrResults(primary, secondary) {
-  const p = primary || {};
-  const s = secondary || {};
-  const kept = Array.isArray(p.lines) ? p.lines.map((line) => ({ ...line })) : [];
-  const keptTokens = Array.isArray(p.tokens) ? p.tokens.slice() : [];
-  const seen = new Set(kept.map((line) => lineKey(line.text)).filter(Boolean));
-  let added = 0;
-
-  for (const line of Array.isArray(s.lines) ? s.lines : []) {
-    const key = lineKey(line.text);
-    if (!key) continue;
-    const overlaps = kept.some((k) => bboxOverlapRatio(k.bbox, line.bbox) >= 0.5);
-    if (overlaps || seen.has(key)) continue;
-    kept.push({ ...line });
-    seen.add(key);
-    added += 1;
-    for (const w of line.words || []) keptTokens.push({ text: w.text, confidence: w.confidence });
-  }
-
-  // Fallback when a pass returned no block lines (flat text only).
-  if (!kept.length && s.text) {
-    const text = [p.text, s.text].filter((t) => t && String(t).trim()).join('\n');
-    const tokens = keptTokens.concat(Array.isArray(s.tokens) ? s.tokens : []);
-    return { text, tokens, lines: [], confidence: meanConfidence(tokens, Math.max(p.confidence || 0, s.confidence || 0)) };
-  }
-  if (added === 0 && !kept.length) return { ...p };
-
-  const ordered = kept.slice().sort((a, b) => {
-    if (a.bbox && b.bbox) return (a.bbox.y0 - b.bbox.y0) || (a.bbox.x0 - b.bbox.x0);
-    return 0;
-  });
-  const text = ordered.length ? ordered.map((line) => line.text).join('\n') : String(p.text || '');
-  return { text, tokens: keptTokens, lines: ordered, confidence: meanConfidence(keptTokens, Number(p.confidence) || 0) };
-}
-
-function meanConfidence(tokens, fallback) {
-  if (!tokens.length) return Math.round(Number(fallback) || 0);
-  return Math.round(tokens.reduce((sum, t) => sum + (Number(t.confidence) || 0), 0) / tokens.length);
-}
-
-// ---------- colored/gray button-region detection (pure, unit-tested) ----------
-
-function round4(n) {
-  return Math.round(n * 10000) / 10000;
-}
-
-/** Pixel class for the button-region pass: 1 = saturated color block, 2 = neutral light-gray button fill. */
-export function buttonMaskClass(r, g, b) {
-  const mx = Math.max(r, g, b);
-  const mn = Math.min(r, g, b);
-  if (mx - mn >= COLOR_SATURATION_MIN) return 1;
-  if (mx - mn < COLOR_REGION.grayNeutral) {
-    const lum = luminance(r, g, b);
-    if (lum >= COLOR_REGION.grayLumMin && lum <= COLOR_REGION.grayLumMax) return 2;
-  }
-  return 0;
-}
-
-/** Color statistics of an RGBA buffer: saturated (colored) area ratio and strong-red badge ratio. */
-export function colorProfile(rgba, width, height) {
-  const total = Math.max(1, (Number(width) || 0) * (Number(height) || 0));
-  let saturated = 0;
-  let red = 0;
-  const n = Math.min(rgba ? rgba.length : 0, total * 4);
-  for (let i = 0; i < n; i += 4) {
-    const r = rgba[i]; const g = rgba[i + 1]; const b = rgba[i + 2];
-    const mx = Math.max(r, g, b); const mn = Math.min(r, g, b);
-    if (mx - mn >= COLOR_SATURATION_MIN) saturated += 1;
-    if (r >= 130 && r - Math.max(g, b) >= 60) red += 1;
-  }
-  return { saturatedRatio: round4(saturated / total), redRatio: round4(red / total) };
-}
-
-/**
- * Button-like regions of an RGBA buffer: saturated colored blocks (colored buttons, headers, 품절
- * badges) and neutral light-gray button fills. Small text glyphs, thin outlines and full-page
- * backgrounds are filtered out; largest regions come first.
- */
-export function detectButtonRegions(rgba, width, height, options = {}) {
-  const opts = { ...COLOR_REGION, ...options };
-  const W = Math.max(0, Number(width) | 0);
-  const H = Math.max(0, Number(height) | 0);
-  const total = W * H;
-  if (!rgba || total <= 0) return [];
-  const cls = new Uint8Array(total);
-  for (let i = 0, p = 0; i < rgba.length && p < total; i += 4, p += 1) cls[p] = buttonMaskClass(rgba[i], rgba[i + 1], rgba[i + 2]);
-  const visited = new Uint8Array(total);
-  const stack = new Int32Array(total);
-  const out = [];
-  const minArea = Math.max(1, Math.round(total * opts.minAreaRatio));
-  for (let start = 0; start < total; start += 1) {
-    const kind = cls[start];
-    if (!kind || visited[start]) continue;
-    let sp = 0;
-    stack[sp++] = start;
-    visited[start] = 1;
-    let minX = W; let minY = H; let maxX = 0; let maxY = 0; let area = 0;
-    while (sp > 0) {
-      const p = stack[--sp];
-      const y = Math.floor(p / W);
-      const x = p - y * W;
-      area += 1;
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-      if (x > 0) { const q = p - 1; if (!visited[q] && cls[q] === kind) { visited[q] = 1; stack[sp++] = q; } }
-      if (x < W - 1) { const q = p + 1; if (!visited[q] && cls[q] === kind) { visited[q] = 1; stack[sp++] = q; } }
-      if (y > 0) { const q = p - W; if (!visited[q] && cls[q] === kind) { visited[q] = 1; stack[sp++] = q; } }
-      if (y < H - 1) { const q = p + W; if (!visited[q] && cls[q] === kind) { visited[q] = 1; stack[sp++] = q; } }
-    }
-    const w = maxX - minX + 1; const h = maxY - minY + 1;
-    if (area < minArea || w < opts.minWidth || h < opts.minHeight) continue;
-    if (area > total * opts.maxAreaRatio || h > H * opts.maxHeightRatio) continue;
-    // Filled button blocks only: thin card/box outlines have a low fill ratio.
-    if (area < w * h * opts.minFillRatio) continue;
-    out.push({ x0: minX, y0: minY, x1: maxX + 1, y1: maxY + 1, area, colored: kind === 1 });
-  }
-  out.sort((a, b) => b.area - a.area || a.y0 - b.y0 || a.x0 - b.x0);
-  return out.slice(0, opts.maxRegions);
-}
-
-/**
- * Flood fill from the crop border through non-button pixels: 1 = page background outside the
- * button (rounded corners, padding). White letters inside a colored button and dark letters inside
- * a gray button are enclosed by button pixels, so they stay 0 (inside).
- */
-export function floodOutside(buttonMask, width, height) {
-  const W = Math.max(0, Number(width) | 0);
-  const H = Math.max(0, Number(height) | 0);
-  const total = W * H;
-  const outside = new Uint8Array(total);
-  if (total <= 0) return outside;
-  const stack = new Int32Array(total);
-  let sp = 0;
-  const push = (p) => { if (!buttonMask[p] && !outside[p]) { outside[p] = 1; stack[sp++] = p; } };
-  for (let x = 0; x < W; x += 1) { push(x); push((H - 1) * W + x); }
-  for (let y = 0; y < H; y += 1) { push(y * W); push(y * W + W - 1); }
-  while (sp > 0) {
-    const p = stack[--sp];
-    const y = Math.floor(p / W);
-    const x = p - y * W;
-    if (x > 0) push(p - 1);
-    if (x < W - 1) push(p + 1);
-    if (y > 0) push(p - W);
-    if (y < H - 1) push(p + W);
-  }
-  return outside;
-}
-
-/**
- * Binarize one button crop to dark ink (0) on white (255). Colored buttons: light letters become
- * ink (channel-contrast inversion). Gray buttons: dark letters become ink. Outside pixels go white.
- */
-export function binarizeRegionCrop(rgba, width, height, coloredHint, options = {}) {
-  const opts = { ...COLOR_REGION, ...options };
-  const W = Math.max(0, Number(width) | 0);
-  const H = Math.max(0, Number(height) | 0);
-  const total = W * H;
-  const out = new Uint8Array(total);
-  if (!rgba || total <= 0) return out;
-  const buttonMask = new Uint8Array(total);
-  for (let i = 0, p = 0; i < rgba.length && p < total; i += 4, p += 1) {
-    if (buttonMaskClass(rgba[i], rgba[i + 1], rgba[i + 2])) buttonMask[p] = 1;
-  }
-  const outside = floodOutside(buttonMask, W, H);
-  // Edge shield: JPEG ringing near the button border is bright and would binarize into a thin
-  // frame around the crop, which makes Tesseract drop the label. Pixels within edgeGuard steps
-  // of the outside go white.
-  const k = Math.max(0, Number(opts.edgeGuard) || 0);
-  const shield = new Uint8Array(total);
-  if (k > 0) {
-    const depth = new Uint8Array(total).fill(255);
-    const queue = new Int32Array(total);
-    let head = 0; let tail = 0;
-    for (let p = 0; p < total; p += 1) {
-      if (outside[p]) { depth[p] = 0; queue[tail++] = p; }
-    }
-    while (head < tail) {
-      const p = queue[head++];
-      const y = Math.floor(p / W);
-      const x = p - y * W;
-      const dep = depth[p];
-      if (dep >= k) continue;
-      const visit = (q) => { if (depth[q] > dep + 1) { depth[q] = dep + 1; shield[q] = 1; queue[tail++] = q; } };
-      if (x > 0) visit(p - 1);
-      if (x < W - 1) visit(p + 1);
-      if (y > 0) visit(p - W);
-      if (y < H - 1) visit(p + W);
-    }
-  }
-  // Polarity: white/light letters on a colored or dark-mid-gray button (light text -> ink)
-  // vs dark letters on a light-gray button (dark text -> ink).
-  let insideN = 0; let satInside = 0; let brightInside = 0; let lumSum = 0;
-  for (let i = 0, p = 0; i < rgba.length && p < total; i += 4, p += 1) {
-    if (outside[p]) continue;
-    const r = rgba[i]; const g = rgba[i + 1]; const b = rgba[i + 2];
-    const lum = luminance(r, g, b);
-    insideN += 1;
-    lumSum += lum;
-    if (Math.max(r, g, b) - Math.min(r, g, b) >= COLOR_SATURATION_MIN) satInside += 1;
-    if (lum >= 200) brightInside += 1;
-  }
-  const lightText = insideN
-    ? (satInside / insideN >= opts.lightTextSatRatio || ((brightInside / insideN) >= 0.03 && (lumSum / insideN) < 200))
-    : coloredHint === true;
-  for (let i = 0, p = 0; i < rgba.length && p < total; i += 4, p += 1) {
-    const r = rgba[i]; const g = rgba[i + 1]; const b = rgba[i + 2];
-    let v = 255;
-    if (!outside[p] && !shield[p]) {
-      const lum = luminance(r, g, b);
-      if (lightText) v = lum >= opts.textLumMin ? 0 : 255;
-      else v = lum < opts.inkLumMax ? 0 : 255;
-    }
-    out[p] = v;
-  }
-  return out;
-}
-
 /** Map line/word bboxes of a crop OCR result back to the source-image coordinates. */
 export function offsetResult(result, offset) {
   const r = result || {};
@@ -688,6 +422,8 @@ export function shouldRunRegionPass(result, regions, color) {
   const list = Array.isArray(regions) ? regions : [];
   if (!list.length) return false;
   if (readsCardReceipt(result && result.text)) return false;
+  // Badges, red-border buttons and red text are always worth their own crop pass.
+  if (list.some((r) => r && (r.kind === 'badge' || r.kind === 'red-outline' || r.kind === 'red-text'))) return true;
   if (color && (Number(color.saturatedRatio) >= 0.02 || Number(color.redRatio) >= 0.002)) return true;
   return list.some((r) => r && r.colored);
 }
@@ -750,6 +486,7 @@ export async function recognizeImage(image, onProgress) {
     const regions = Array.isArray(prepared.regions) ? prepared.regions : [];
     const regionAllowed = () => shouldRunRegionPass(result, regions, prepared.color);
 
+    const redBadgeSeen = regions.some((r) => r && r.kind === 'badge');
     let result = await call(prepared.primary, OCR_PSM.singleBlock);
     let passes = 1;
 
@@ -787,7 +524,7 @@ export async function recognizeImage(image, onProgress) {
       result = await runRegionPass(worker, result, regions);
       passes += 1;
     }
-    return { ...result, passes };
+    return { ...result, passes, redBadgeSeen };
   } finally {
     progressListener = null;
   }
