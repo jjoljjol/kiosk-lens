@@ -29,13 +29,13 @@ export const OCR_MAX_SIDE = 1600;
 import {
   COLOR_REGION, luminance, grayValue, stretchLut,
   mergeOcrResults, meanConfidence, buttonMaskClass, colorProfile, isStrongRed,
-  binarizeRedTextCrop, binarizeDarkTextCrop, detectButtonRegions, floodOutside, binarizeRegionCrop,
-} from './ocr-regions.js?v=0.2.7';
+  binarizeRedTextCrop, binarizeDarkTextCrop, detectButtonRegions, floodOutside, binarizeRegionCrop, clearBorderInk,
+} from './ocr-regions.js?v=0.2.8';
 export {
   OCR_STRETCH, COLOR_SATURATION_MIN, COLOR_REGION, luminance, grayValue, stretchLut,
   bboxOverlapRatio, mergeOcrResults, buttonMaskClass, colorProfile, isStrongRed, binarizeRedTextCrop, binarizeDarkTextCrop,
-  detectButtonRegions, floodOutside, binarizeRegionCrop,
-} from './ocr-regions.js?v=0.2.7';
+  detectButtonRegions, floodOutside, binarizeRegionCrop, clearBorderInk,
+} from './ocr-regions.js?v=0.2.8';
 
 // A first pass with fewer normalized characters than this (or a single line) is "thin" OCR:
 // the app must not claim high stage confidence on it and should try the layout/color passes.
@@ -255,7 +255,7 @@ function canvasToBlob(canvas, type = 'image/jpeg', quality = 0.9) {
 
 async function buildRegionCropBlob(srcData, sw, sh, region) {
   const kind = region.kind || 'filled';
-  const pad = kind === 'red-outline' ? 4 : (kind === 'badge-row' ? 2 : COLOR_REGION.pad);
+  const pad = (kind === 'red-outline' || kind === 'outline') ? 4 : (kind === 'badge-row' ? 2 : COLOR_REGION.pad);
   const inset = kind === 'red-outline' ? Math.max(0, Number(region.inset != null ? region.inset : COLOR_REGION.outlineInset) || 0) : 0;
   const x0 = Math.max(0, region.x0 + inset - pad);
   const y0 = Math.max(0, region.y0 + inset - pad);
@@ -271,7 +271,11 @@ async function buildRegionCropBlob(srcData, sw, sh, region) {
   let gray;
   if (kind === 'red-outline' || kind === 'red-text') {
     // White/light button with a red border or red letters: the red pixels are the ink.
-    gray = binarizeRedTextCrop(crop, cw, ch);
+    // The border frame itself is border-connected ink and would make Tesseract drop 취소.
+    gray = kind === 'red-outline' ? clearBorderInk(binarizeRedTextCrop(crop, cw, ch), cw, ch, 6) : binarizeRedTextCrop(crop, cw, ch);
+  } else if (kind === 'outline') {
+    // White/light button with a neutral border and dark letters (레귤러 · 라지 · 이전).
+    gray = clearBorderInk(binarizeDarkTextCrop(crop, cw, ch), cw, ch, 6);
   } else if (kind === 'badge-row') {
     // The row next to a red badge: dark/gray menu name on a light background, badge area blanked.
     if (region.hole) {
@@ -288,7 +292,7 @@ async function buildRegionCropBlob(srcData, sw, sh, region) {
     }
     gray = binarizeDarkTextCrop(crop, cw, ch);
   } else {
-    gray = binarizeRegionCrop(crop, cw, ch, region.colored);
+    gray = clearBorderInk(binarizeRegionCrop(crop, cw, ch, region.colored), cw, ch, 2);
   }
   const scale = kind === 'badge-row' ? (ch < 60 ? 1.5 : 1) : (ch < COLOR_REGION.smallHeight ? COLOR_REGION.smallScale : COLOR_REGION.scale);
   const margin = COLOR_REGION.margin;
@@ -423,7 +427,7 @@ export function shouldRunRegionPass(result, regions, color) {
   if (!list.length) return false;
   if (readsCardReceipt(result && result.text)) return false;
   // Badges, red-border buttons and red text are always worth their own crop pass.
-  if (list.some((r) => r && (r.kind === 'badge' || r.kind === 'red-outline' || r.kind === 'red-text'))) return true;
+  if (list.some((r) => r && (r.kind === 'badge' || r.kind === 'red-outline' || r.kind === 'outline' || r.kind === 'red-text'))) return true;
   if (color && (Number(color.saturatedRatio) >= 0.02 || Number(color.redRatio) >= 0.002)) return true;
   return list.some((r) => r && r.colored);
 }
