@@ -1,7 +1,7 @@
 const CACHE = 'aiorsi-kiosk-lens-v0.2.0';
 const SHELL = [
   './', './index.html',
-  './styles.css?v=0.2.0', './app.js?v=0.2.0',
+  './styles.css?v=0.2.0', './app.js', './app-part2.js', './app-part3.js',
   './app-core.js', './vision.js', './ocr.js',
   './data/kiosk-dictionary.json', './data/kiosk-dictionary-extra.json', './data/stage-rules.json',
   './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',

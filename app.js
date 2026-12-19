@@ -6,6 +6,7 @@ import {
 } from './app-core.js';
 import { askVision } from './vision.js';
 import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js';
+import { startApp, cancelAi, refreshAiCard, renderDictionary, syncSettingsForm } from './app-part3.js';
 
 const SETTINGS_KEY = 'kiosk-lens:settings';
 const KEY_STORE = 'kiosk-lens:api-key';
@@ -307,3 +308,11 @@ async function startCamera() {
     state.camera.starting = false;
   }
 }
+export {
+  CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
+  state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
+  hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
+  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
+};
+
+startApp();
