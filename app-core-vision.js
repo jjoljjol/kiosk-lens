@@ -1,7 +1,7 @@
 // kiosk-lens pure core (v0.2.6): next-stage guide, BYOK vision prompt/request/response,
 // dictionary/stage validation and small helpers. Split out of app-core.js and re-exported there.
 // No fetch / XMLHttpRequest here.
-import { normalizeOcr, round } from './app-core.js?v=0.2.7';
+import { normalizeOcr, round } from './app-core.js?v=0.2.8';
 
 /** Next-stage guide for the "다음엔 뭘 눌러요?" button. */
 export function nextStage(stageId, rules) {

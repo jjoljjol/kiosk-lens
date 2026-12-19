@@ -32,7 +32,7 @@ test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
   const fetches = [...app.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(fetches.length > 0, 'dictionary/rules are loaded from same-origin static files');
   for (const arg of fetches) {
-    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.7'$/, `unexpected fetch(${arg})`);
+    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.8'$/, `unexpected fetch(${arg})`);
   }
   assert.deepEqual(hostsIn(app), [], 'app.js has no remote URLs (only the injected provider adapter does)');
 });
@@ -64,12 +64,12 @@ test('index.html: no AdSense script/meta; links are same-origin, kiosk-practice 
   }
   assert.ok(external.some((u) => u === 'https://jjoljjol.github.io/kiosk-practice/'), 'link to kiosk-practice home');
   assert.ok(html.includes('집에서 미리 연습하기'));
-  // v0.2.7: the AdSense script and meta were removed; only the local module script runs.
+  // v0.2.8: the AdSense script and meta were removed; only the local module script runs.
   assert.ok(!/adsbygoogle/i.test(html), 'no adsbygoogle script');
   assert.ok(!/google-adsense-account/i.test(html), 'no adsense account meta');
   assert.ok(!/<script[^>]*src="https?:\/\//i.test(html), 'no external script tag');
   const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(scripts, ['./app.js?v=0.2.7']);
+  assert.deepEqual(scripts, ['./app.js?v=0.2.8']);
   assert.deepEqual(hostsIn(html).filter((h) => !['jjoljjol.github.io', 'github.com', 'schema.org'].includes(h)), []);
 });
 
@@ -127,8 +127,8 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   const sw = read('sw.js');
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.7', './app.js?v=0.2.7', './app-part2.js?v=0.2.7', './app-part3.js?v=0.2.7', './app-core.js?v=0.2.7', './vision.js?v=0.2.7', './ocr.js?v=0.2.7',
-    './data/kiosk-dictionary.json?v=0.2.7', './data/kiosk-dictionary-extra.json?v=0.2.7', './data/stage-rules.json?v=0.2.7',
+    './index.html', './styles.css?v=0.2.8', './app.js?v=0.2.8', './app-part2.js?v=0.2.8', './app-part3.js?v=0.2.8', './app-core.js?v=0.2.8', './vision.js?v=0.2.8', './ocr.js?v=0.2.8',
+    './data/kiosk-dictionary.json?v=0.2.8', './data/kiosk-dictionary-extra.json?v=0.2.8', './data/stage-rules.json?v=0.2.8',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
     './privacy.html', './terms.html',
