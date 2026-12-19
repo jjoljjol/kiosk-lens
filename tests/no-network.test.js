@@ -17,12 +17,12 @@ function codeLines(src) {
 }
 
 test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
-  const core = codeLines(read('app-core.js'));
+  const core = codeLines(read('app-core.js') + '\n' + read('app-core-match.js') + '\n' + read('app-core-vision.js'));
   assert.ok(!/\bfetch\s*\(/.test(core), 'app-core must not call fetch');
   assert.ok(!/XMLHttpRequest/.test(core), 'app-core must not use XMLHttpRequest');
   assert.ok(hostsIn(core).every((h) => PROVIDER_HOSTS.includes(h)), `app-core hosts: ${hostsIn(core)}`);
 
-  const ocr = read('ocr.js');
+  const ocr = read('ocr.js') + '\n' + read('ocr-regions.js');
   assert.ok(!/\bfetch\s*\(/.test(ocr), 'ocr.js must not call fetch');
   assert.ok(!/XMLHttpRequest/.test(ocr), 'ocr.js must not use XMLHttpRequest');
   assert.deepEqual(hostsIn(ocr), [], 'ocr.js has no remote URLs');
@@ -47,7 +47,7 @@ test('L2 vision.js only reaches the three provider domains, through the injected
   assert.deepEqual(hostsIn(vision), [], 'no hard-coded URLs in vision.js');
 
   // Endpoints built in app-core are exactly the three providers.
-  const core = codeLines(read('app-core.js'));
+  const core = codeLines(read('app-core.js') + '\n' + read('app-core-match.js') + '\n' + read('app-core-vision.js'));
   const urls = [...core.matchAll(/https:\/\/[a-z0-9.-]+\/[^\s'`"$]*/gi)].map((m) => m[0]);
   assert.ok(urls.some((u) => u.startsWith('https://generativelanguage.googleapis.com/v1beta/models/')));
   assert.ok(urls.some((u) => u === 'https://api.openai.com/v1/chat/completions'));
