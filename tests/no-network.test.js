@@ -32,7 +32,7 @@ test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
   const fetches = [...app.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(fetches.length > 0, 'dictionary/rules are loaded from same-origin static files');
   for (const arg of fetches) {
-    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|stage-rules)\.json'$/, `unexpected fetch(${arg})`);
+    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json'$/, `unexpected fetch(${arg})`);
   }
   assert.deepEqual(hostsIn(app), [], 'app.js has no remote URLs (only the injected provider adapter does)');
 });
@@ -123,7 +123,7 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
     './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.0', './app-core.js', './vision.js', './ocr.js',
-    './data/kiosk-dictionary.json', './data/stage-rules.json',
+    './data/kiosk-dictionary.json', './data/kiosk-dictionary-extra.json', './data/stage-rules.json',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
     './privacy.html', './terms.html',
@@ -132,7 +132,7 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   }
   assert.deepEqual(hostsIn(sw), [], 'service worker only handles same-origin assets');
   assert.match(sw, /new URL\(req\.url\)\.origin !== self\.location\.origin/);
-  for (const rel of ['icon-192.png', 'icon-512.png', 'icon.svg', 'index.html', 'styles.css', 'app.js', 'app-core.js', 'vision.js', 'ocr.js', 'data/kiosk-dictionary.json', 'data/stage-rules.json', 'vendor/ocr/SHA256SUMS', 'vendor/ocr/THIRD-PARTY-NOTICES.md', 'robots.txt', 'sitemap.xml', 'privacy.html', 'terms.html', 'README.md', 'LICENSE']) {
+  for (const rel of ['icon-192.png', 'icon-512.png', 'icon.svg', 'index.html', 'styles.css', 'app.js', 'app-core.js', 'vision.js', 'ocr.js', 'data/kiosk-dictionary.json', 'data/kiosk-dictionary-extra.json', 'data/stage-rules.json', 'vendor/ocr/SHA256SUMS', 'vendor/ocr/THIRD-PARTY-NOTICES.md', 'robots.txt', 'sitemap.xml', 'privacy.html', 'terms.html', 'README.md', 'LICENSE']) {
     assert.ok(statSync(join(root, rel)).size > 0, `${rel} exists`);
   }
 });

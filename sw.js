@@ -3,7 +3,7 @@ const SHELL = [
   './', './index.html',
   './styles.css?v=0.2.0', './app.js?v=0.2.0',
   './app-core.js', './vision.js', './ocr.js',
-  './data/kiosk-dictionary.json', './data/stage-rules.json',
+  './data/kiosk-dictionary.json', './data/kiosk-dictionary-extra.json', './data/stage-rules.json',
   './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
   './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/tesseract-core-lstm.wasm.js',
   './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
