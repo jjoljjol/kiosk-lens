@@ -7,30 +7,30 @@ import vm from 'node:vm';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = (rel) => readFileSync(join(root, rel), 'utf8');
-const V = '0.2.5';
+const V = '0.2.6';
 
 // ---------- versioned HTML / ES modules / data fetch ----------
 
-test('every HTML page uses styles.css?v=0.2.5 and index.html loads app.js?v=0.2.5', () => {
+test('every HTML page uses styles.css?v=0.2.6 and index.html loads app.js?v=0.2.6', () => {
   const htmlFiles = readdirSync(root).filter((f) => f.endsWith('.html')).sort();
   assert.deepEqual(htmlFiles, ['dictionary.html', 'index.html', 'privacy.html', 'settings.html', 'terms.html']);
   for (const file of htmlFiles) {
     const html = read(file);
     const total = (html.match(/styles\.css/g) || []).length;
-    const versioned = (html.match(/styles\.css\?v=0\.2\.5/g) || []).length;
+    const versioned = (html.match(/styles\.css\?v=0\.2\.6/g) || []).length;
     assert.ok(total >= 1, `${file}: links styles.css`);
-    assert.equal(versioned, total, `${file}: every styles.css link carries ?v=0.2.5`);
+    assert.equal(versioned, total, `${file}: every styles.css link carries ?v=0.2.6`);
     assert.ok(!html.includes('styles.css?v=0.2.2'), `${file}: no stale 0.2.2 stylesheet`);
   }
   const index = read('index.html');
-  assert.ok(index.includes('<script type="module" src="./app.js?v=0.2.5"></script>'));
+  assert.ok(index.includes('<script type="module" src="./app.js?v=0.2.6"></script>'));
   assert.equal((index.match(/<script type="module"/g) || []).length, 1, 'one module entry script');
   assert.ok(!/<script[^>]*src="\.\/app\.js"/.test(index), 'no unversioned app.js script');
 });
 
-test('all relative ES module imports in the app carry ?v=0.2.5 and resolve to existing files', () => {
+test('all relative ES module imports in the app carry ?v=0.2.6 and resolve to existing files', () => {
   const moduleFiles = ['app.js', 'app-part2.js', 'app-part3.js', 'vision.js'];
-  const versionedSpec = /^\.\/[\w./-]+\.js\?v=0\.2\.5$/;
+  const versionedSpec = /^\.\/[\w./-]+\.js\?v=0\.2\.6$/;
   let counted = 0;
   for (const file of moduleFiles) {
     const src = read(file);
@@ -49,27 +49,27 @@ test('all relative ES module imports in the app carry ?v=0.2.5 and resolve to ex
   assert.deepEqual(ocrSpecs, ['./vendor/ocr/tesseract.esm.min.js']);
 });
 
-test('same-origin data fetches use ?v=0.2.5', () => {
+test('same-origin data fetches use ?v=0.2.6', () => {
   const app = read('app.js');
   const fetches = [...app.matchAll(/\bfetch\s*\(\s*'([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(fetches, [
-    './data/kiosk-dictionary-extra.json?v=0.2.5',
-    './data/kiosk-dictionary.json?v=0.2.5',
-    './data/stage-rules.json?v=0.2.5',
+    './data/kiosk-dictionary-extra.json?v=0.2.6',
+    './data/kiosk-dictionary.json?v=0.2.6',
+    './data/stage-rules.json?v=0.2.6',
   ]);
 });
 
 test('versions agree across package.json, README, sw.js and HTML', () => {
   assert.equal(JSON.parse(read('package.json')).version, V);
   assert.match(read('README.md'), new RegExp(`버전 ${V.replace(/\./g, '\\.')}`));
-  assert.match(read('sw.js'), /const CACHE = 'aiorsi-kiosk-lens-v0\.2\.5';/);
+  assert.match(read('sw.js'), /const CACHE = 'aiorsi-kiosk-lens-v0\.2\.6';/);
   assert.ok(!read('index.html').includes('0.2.2'));
   assert.ok(!read('sw.js').includes('0.2.2'));
 });
 
 // ---------- sw.js static contract ----------
 
-test('sw.js v0.2.5 precaches versioned shell, skips waiting, claims clients and purges old caches', () => {
+test('sw.js v0.2.6 precaches versioned shell, skips waiting, claims clients and purges old caches', () => {
   const sw = read('sw.js');
   assert.match(sw, /self\.skipWaiting\(\)/);
   assert.match(sw, /self\.clients\.claim\(\)/);
@@ -78,10 +78,10 @@ test('sw.js v0.2.5 precaches versioned shell, skips waiting, claims clients and 
   const shellSrc = sw.match(/const SHELL = \[([\s\S]*?)\];/)[1];
   const shell = [...shellSrc.matchAll(/'([^']+)'/g)].map((m) => m[1]);
   for (const asset of ['styles.css', 'app.js', 'app-part2.js', 'app-part3.js', 'app-core.js', 'vision.js', 'ocr.js']) {
-    assert.ok(shell.includes(`./${asset}?v=0.2.5`), `SHELL includes ./${asset}?v=0.2.5`);
+    assert.ok(shell.includes(`./${asset}?v=0.2.6`), `SHELL includes ./${asset}?v=0.2.6`);
   }
   for (const data of ['kiosk-dictionary.json', 'kiosk-dictionary-extra.json', 'stage-rules.json']) {
-    assert.ok(shell.includes(`./data/${data}?v=0.2.5`), `SHELL includes ./data/${data}?v=0.2.5`);
+    assert.ok(shell.includes(`./data/${data}?v=0.2.6`), `SHELL includes ./data/${data}?v=0.2.6`);
   }
   for (const vendor of ['tesseract.esm.min.js', 'worker.min.js', 'tesseract-core-simd-lstm.wasm.js', 'tesseract-core-lstm.wasm.js', 'kor.traineddata.gz', 'eng.traineddata.gz']) {
     assert.ok(shell.includes(`./vendor/ocr/${vendor}`), `SHELL keeps vendor/ocr/${vendor} cache-first key`);
@@ -207,22 +207,22 @@ function createSwHarness({ network } = {}) {
   };
 }
 
-test('SW install precaches the v0.2.5 shell and activates with skipWaiting + old cache purge + clients.claim', async () => {
+test('SW install precaches the v0.2.6 shell and activates with skipWaiting + old cache purge + clients.claim', async () => {
   const h = createSwHarness();
   h.cachesStore.set('aiorsi-kiosk-lens-v0.2.2', new Map([[abs('app.js'), makeResponse('old')]]));
   await h.install();
   assert.equal(h.stats().skipWaitingCalls, 1);
   const names = [...h.cachesStore.keys()];
-  assert.ok(names.includes('aiorsi-kiosk-lens-v0.2.5'));
-  const cache = h.cachesStore.get('aiorsi-kiosk-lens-v0.2.5');
-  for (const key of ['styles.css?v=0.2.5', 'app.js?v=0.2.5', 'app-part2.js?v=0.2.5', 'app-part3.js?v=0.2.5', 'app-core.js?v=0.2.5', 'vision.js?v=0.2.5', 'ocr.js?v=0.2.5', 'data/stage-rules.json?v=0.2.5', 'index.html']) {
+  assert.ok(names.includes('aiorsi-kiosk-lens-v0.2.6'));
+  const cache = h.cachesStore.get('aiorsi-kiosk-lens-v0.2.6');
+  for (const key of ['styles.css?v=0.2.6', 'app.js?v=0.2.6', 'app-part2.js?v=0.2.6', 'app-part3.js?v=0.2.6', 'app-core.js?v=0.2.6', 'vision.js?v=0.2.6', 'ocr.js?v=0.2.6', 'data/stage-rules.json?v=0.2.6', 'index.html']) {
     assert.ok(cache.has(abs(key)), `precached ${key}`);
   }
-  assert.ok(h.calls.some((c) => c.url === abs('app.js?v=0.2.5')), 'install fetched versioned module');
+  assert.ok(h.calls.some((c) => c.url === abs('app.js?v=0.2.6')), 'install fetched versioned module');
 
   await h.activate();
   assert.equal(h.stats().claimCalls, 1);
-  assert.deepEqual([...h.cachesStore.keys()], ['aiorsi-kiosk-lens-v0.2.5'], 'old v0.2.2 cache deleted');
+  assert.deepEqual([...h.cachesStore.keys()], ['aiorsi-kiosk-lens-v0.2.6'], 'old v0.2.2 cache deleted');
 });
 
 test('SW fetch uses network-first for app JS/HTML/CSS/JSON and updates the cache with the fresh copy', async () => {
@@ -231,21 +231,21 @@ test('SW fetch uses network-first for app JS/HTML/CSS/JSON and updates the cache
   await h.activate();
 
   // Seed an older copy of app-core.js in the cache, then serve a newer one on the network.
-  const cache = h.cachesStore.get('aiorsi-kiosk-lens-v0.2.5');
-  const url = abs('app-core.js?v=0.2.5');
+  const cache = h.cachesStore.get('aiorsi-kiosk-lens-v0.2.6');
+  const url = abs('app-core.js?v=0.2.6');
   cache.set(url, makeResponse('OLD-APP-CORE'));
   h.calls.length = 0;
   h.setNetwork(async (u) => makeResponse(`FRESH:${u.split('/').pop()}`));
 
   const res = await h.dispatchFetch({ url, mode: 'cors' });
-  assert.equal(res.body, 'FRESH:app-core.js?v=0.2.5');
+  assert.equal(res.body, 'FRESH:app-core.js?v=0.2.6');
   const netCall = h.calls.find((c) => c.url === url);
   assert.ok(netCall, 'went to the network even though a cache entry existed');
   assert.equal(netCall.init.cache, 'no-cache');
-  assert.equal(cache.get(url).body, 'FRESH:app-core.js?v=0.2.5', 'cache refreshed with the new response');
+  assert.equal(cache.get(url).body, 'FRESH:app-core.js?v=0.2.6', 'cache refreshed with the new response');
 
   // HTML, CSS and data JSON go the same network-first route.
-  for (const rel of ['index.html', 'styles.css?v=0.2.5', 'data/stage-rules.json?v=0.2.5', 'privacy.html']) {
+  for (const rel of ['index.html', 'styles.css?v=0.2.6', 'data/stage-rules.json?v=0.2.6', 'privacy.html']) {
     const u = abs(rel);
     cache.set(u, makeResponse('STALE'));
     h.setNetwork(async () => makeResponse('NEW'));
@@ -261,9 +261,9 @@ test('SW fetch falls back to cache offline for app assets and to index.html for 
 
   // Offline after a normal online visit: cached script is returned.
   h.setNetwork(async () => { throw new Error('offline'); });
-  const cached = await h.dispatchFetch({ url: abs('app.js?v=0.2.5'), mode: 'cors' });
+  const cached = await h.dispatchFetch({ url: abs('app.js?v=0.2.6'), mode: 'cors' });
   assert.ok(cached && cached.ok);
-  assert.ok(String(cached.body).includes('app.js?v=0.2.5'));
+  assert.ok(String(cached.body).includes('app.js?v=0.2.6'));
 
   // Navigation to an unknown path offline falls back to the cached index.html shell.
   const nav = await h.dispatchFetch({ url: `${SCOPE}some/deep/link`, mode: 'navigate' });
@@ -301,6 +301,6 @@ test('SW fetch keeps vendor/ocr cache-first, leaves cross-origin and POST reques
   h.calls.length = 0;
   assert.equal(h.dispatchFetch({ url: 'https://api.openai.com/v1/chat/completions', mode: 'cors' }), null);
   // Non-GET is not intercepted.
-  assert.equal(h.dispatchFetch({ url: abs('app.js?v=0.2.5'), method: 'POST' }), null);
+  assert.equal(h.dispatchFetch({ url: abs('app.js?v=0.2.6'), method: 'POST' }), null);
   assert.equal(h.calls.length, 0);
 });

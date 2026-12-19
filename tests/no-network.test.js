@@ -32,7 +32,7 @@ test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
   const fetches = [...app.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(fetches.length > 0, 'dictionary/rules are loaded from same-origin static files');
   for (const arg of fetches) {
-    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.5'$/, `unexpected fetch(${arg})`);
+    assert.match(arg.trim(), /^'\.\/data\/(kiosk-dictionary|kiosk-dictionary-extra|stage-rules)\.json\?v=0\.2\.6'$/, `unexpected fetch(${arg})`);
   }
   assert.deepEqual(hostsIn(app), [], 'app.js has no remote URLs (only the injected provider adapter does)');
 });
@@ -122,8 +122,8 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   const sw = read('sw.js');
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.5', './app.js?v=0.2.5', './app-part2.js?v=0.2.5', './app-part3.js?v=0.2.5', './app-core.js?v=0.2.5', './vision.js?v=0.2.5', './ocr.js?v=0.2.5',
-    './data/kiosk-dictionary.json?v=0.2.5', './data/kiosk-dictionary-extra.json?v=0.2.5', './data/stage-rules.json?v=0.2.5',
+    './index.html', './styles.css?v=0.2.6', './app.js?v=0.2.6', './app-part2.js?v=0.2.6', './app-part3.js?v=0.2.6', './app-core.js?v=0.2.6', './vision.js?v=0.2.6', './ocr.js?v=0.2.6',
+    './data/kiosk-dictionary.json?v=0.2.6', './data/kiosk-dictionary-extra.json?v=0.2.6', './data/stage-rules.json?v=0.2.6',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
     './privacy.html', './terms.html',
