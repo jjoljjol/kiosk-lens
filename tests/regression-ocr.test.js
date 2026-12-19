@@ -215,15 +215,15 @@ test('ttsUiState hides TTS bar and sound buttons when speechSynthesis is missing
 
 // ---------- versions / small CSS fix ----------
 
-test('asset versions bumped to 0.2.5 (sw cache, stylesheet, module script, package)', () => {
+test('asset versions bumped to 0.2.6 (sw cache, stylesheet, module script, package)', () => {
   const sw = readFileSync(new URL('./sw.js', root), 'utf8');
-  assert.match(sw, /aiorsi-kiosk-lens-v0\.2\.5/);
-  assert.ok(sw.includes("'./styles.css?v=0.2.5'"));
+  assert.match(sw, /aiorsi-kiosk-lens-v0\.2\.6/);
+  assert.ok(sw.includes("'./styles.css?v=0.2.6'"));
   const html = readFileSync(new URL('./index.html', root), 'utf8');
-  assert.ok(html.includes('styles.css?v=0.2.5'));
-  assert.ok(html.includes('<script type="module" src="./app.js?v=0.2.5"></script>'));
+  assert.ok(html.includes('styles.css?v=0.2.6'));
+  assert.ok(html.includes('<script type="module" src="./app.js?v=0.2.6"></script>'));
   const pkg = JSON.parse(readFileSync(new URL('./package.json', root), 'utf8'));
-  assert.equal(pkg.version, '0.2.5');
+  assert.equal(pkg.version, '0.2.6');
 });
 
 test('mobile header is not sticky under 700px and cart summary element exists', () => {
