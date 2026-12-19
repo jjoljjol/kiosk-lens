@@ -2,15 +2,15 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-  extractPaymentAmount, extractSoldOutMenus, soldOutWarning, RED_BADGE_WARNING, AMOUNT_UNREADABLE,
-} from './app-core.js?v=0.2.6';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.6';
+  extractPaymentAmount, extractSoldOutMenus, soldOutWarning, RED_BADGE_WARNING, AMOUNT_UNREADABLE, sourceDimensions,
+} from './app-core.js?v=0.2.7';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.7';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
-  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js?v=0.2.6';
+  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto,
+} from './app.js?v=0.2.7';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -34,7 +34,8 @@ async function canvasToJpeg(canvas, quality, cleanup) {
 }
 
 async function processBitmap(bitmap, maxSide, quality) {
-  const { width, height } = fitSize(bitmap.width || 1, bitmap.height || 1, maxSide);
+  const source = sourceDimensions(bitmap);
+  const { width, height } = fitSize(source.width, source.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -153,6 +154,7 @@ async function analyzePhoto(photo) {
 async function takePhoto() {
   const video = $('camera-video');
   if (!video || !video.videoWidth) return;
+  // video.width/height are 0 (no width/height attributes); processBitmap prefers videoWidth/videoHeight.
   try {
     setCameraStatus('');
     const shot = await processBitmap(video, CAPTURE_MAX_SIDE, 0.9);
@@ -457,5 +459,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.6';
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.7';
 export { compressToJpeg, loadImageElement, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };

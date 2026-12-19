@@ -30,12 +30,12 @@ import {
   COLOR_REGION, luminance, grayValue, stretchLut,
   mergeOcrResults, meanConfidence, buttonMaskClass, colorProfile, isStrongRed,
   binarizeRedTextCrop, binarizeDarkTextCrop, detectButtonRegions, floodOutside, binarizeRegionCrop,
-} from './ocr-regions.js?v=0.2.6';
+} from './ocr-regions.js?v=0.2.7';
 export {
   OCR_STRETCH, COLOR_SATURATION_MIN, COLOR_REGION, luminance, grayValue, stretchLut,
   bboxOverlapRatio, mergeOcrResults, buttonMaskClass, colorProfile, isStrongRed, binarizeRedTextCrop, binarizeDarkTextCrop,
   detectButtonRegions, floodOutside, binarizeRegionCrop,
-} from './ocr-regions.js?v=0.2.6';
+} from './ocr-regions.js?v=0.2.7';
 
 // A first pass with fewer normalized characters than this (or a single line) is "thin" OCR:
 // the app must not claim high stage confidence on it and should try the layout/color passes.

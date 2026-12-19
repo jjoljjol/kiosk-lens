@@ -2,9 +2,11 @@
 // Network is only touched through the injected fetchImpl, and only to the
 // selected provider's endpoint built by buildVisionRequest(). No logs, no key storage here.
 
-import { PROVIDERS, buildVisionRequest, extractVisionText, parseVisionResponse } from './app-core.js?v=0.2.6';
+import { PROVIDERS, buildVisionRequest, extractVisionText, parseVisionResponse } from './app-core.js?v=0.2.7';
 
 export const VISION_TIMEOUT_MS = 15000;
+// One request, plus at most one retry when the answer is malformed or the server fails.
+export const VISION_MAX_ATTEMPTS = 2;
 
 /**
  * Ask the selected provider once (with at most one retry when the answer is not valid JSON).
@@ -31,7 +33,7 @@ export async function askVision({
   let lastError = 'unknown';
   let rawText = '';
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= VISION_MAX_ATTEMPTS; attempt += 1) {
     if (signal && signal.aborted) return { ok: false, error: 'aborted', rawText };
     const request = buildVisionRequest(provider, apiKey, model, imageBase64, mime);
     const controller = new AbortController();

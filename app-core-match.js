@@ -6,7 +6,7 @@ import {
   PRIMARY_SCORE, PRIMARY_CONF, CORE_PRIMARY_SCORE, CORE_PRIMARY_CONF, RISK_MIN_SCORE, RISK_MIN_CONF,
   CORE_ACTION_ORDER, isRiskItem,
   round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, flexibleFind, tokenSpan, isBlockedGenericKey, strictConfidenceFor, mergeCompoundResults, formatPrice, findPrices, attachPrices,
-} from './app-core.js?v=0.2.6';
+} from './app-core.js?v=0.2.7';
 
 /**
  * Match normalized OCR text against the dictionary.

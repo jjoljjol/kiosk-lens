@@ -3,13 +3,16 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, maskKey, spokenSummary,
   PROVIDERS, DEFAULT_MODELS, ttsUiState,
-} from './app-core.js?v=0.2.6';
-import { askVision } from './vision.js?v=0.2.6';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.6';
-import { startApp, cancelAi, refreshAiCard, renderDictionary, syncSettingsForm } from './app-part3.js?v=0.2.6';
+} from './app-core.js?v=0.2.7';
+import { askVision } from './vision.js?v=0.2.7';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.7';
+import { startApp, cancelAi, refreshAiCard, renderDictionary, syncSettingsForm } from './app-part3.js?v=0.2.7';
 
 const SETTINGS_KEY = 'kiosk-lens:settings';
-const KEY_STORE = 'kiosk-lens:api-key';
+const LEGACY_KEY_STORE = 'kiosk-lens:api-key';
+const KEY_STORE_PREFIX = 'kiosk-lens:api-key:';
+// One key slot per provider: a Gemini key can never be sent to OpenAI or OpenRouter.
+function keyStoreFor(provider) { return `${KEY_STORE_PREFIX}${provider}`; }
 const STAGE_MIN_FUZZY = 0.6;
 const PRIMARY_SCORE = 0.78;
 const PRIMARY_CONF = 0.6;
@@ -36,6 +39,7 @@ const state = {
   ai: { controller: null, busy: false },
   dictView: { query: '', category: 'all' },
   direct: [],
+  keyMigrationNotice: '',
 };
 
 const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
@@ -70,8 +74,17 @@ function loadSettings() {
 }
 function saveSettings() { writeStore(SETTINGS_KEY, JSON.stringify(state.settings)); }
 
-function getApiKey() { return readStore(KEY_STORE) || ''; }
-function hasApiKey() { return getApiKey().length > 0; }
+function getApiKey(provider = state.settings.provider) { return readStore(keyStoreFor(provider)) || ''; }
+function hasApiKey(provider = state.settings.provider) { return getApiKey(provider).length > 0; }
+// Old builds stored one key with no provider. We cannot know which provider it belongs to,
+// so we never move it to a provider slot: drop it and ask the user to enter keys again.
+function migrateLegacyKey() {
+  const legacy = readStore(LEGACY_KEY_STORE);
+  if (legacy !== null && legacy !== undefined) {
+    removeStore(LEGACY_KEY_STORE);
+    state.keyMigrationNotice = '이전 버전에 저장된 제공사 구분 없는 키를 지웠어요. 제공사마다 키를 다시 넣어 주세요.';
+  }
+}
 function providerName(provider) { return (PROVIDERS[provider] && PROVIDERS[provider].name) || provider; }
 function modelFor(provider) {
   const custom = state.settings.models && typeof state.settings.models[provider] === 'string' ? state.settings.models[provider].trim() : '';
@@ -159,9 +172,9 @@ function applyDisplaySettings() {
 async function loadData() {
   if (state.dict && state.rules) return;
   const [dictRes, extraRes, rulesRes] = await Promise.all([
-    fetch('./data/kiosk-dictionary.json?v=0.2.6'),
-    fetch('./data/kiosk-dictionary-extra.json?v=0.2.6'),
-    fetch('./data/stage-rules.json?v=0.2.6'),
+    fetch('./data/kiosk-dictionary.json?v=0.2.7'),
+    fetch('./data/kiosk-dictionary-extra.json?v=0.2.7'),
+    fetch('./data/stage-rules.json?v=0.2.7'),
   ]);
   if (!dictRes.ok || !extraRes.ok || !rulesRes.ok) throw new Error('data-load-failed');
   const base = await dictRes.json();
@@ -320,7 +333,8 @@ export {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
-  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
+  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto,
+  LEGACY_KEY_STORE, KEY_STORE_PREFIX, keyStoreFor, migrateLegacyKey,
 };
 
 startApp();

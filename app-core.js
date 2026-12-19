@@ -420,6 +420,14 @@ function attachPrices(results, rawText) {
   }
   return results;
 }
+// Actual pixel size of a drawable source (image bitmap, canvas, video element).
+// Video elements have width/height 0 unless attributes are set, so prefer videoWidth/videoHeight.
+export function sourceDimensions(source) {
+  const width = (source && (source.videoWidth || source.width)) || 1;
+  const height = (source && (source.videoHeight || source.height)) || 1;
+  return { width, height };
+}
+
 // Internal helpers shared with the split modules (exported for app-core-match.js / app-core-vision.js).
 export { round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, flexibleFind, tokenSpan, isBlockedGenericKey, strictConfidenceFor, mergeCompoundResults, formatPrice, findPrices, attachPrices };
 
@@ -427,7 +435,7 @@ export { round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, f
 // live in app-core-match.js; next-stage, vision, validation and helpers live in app-core-vision.js.
 export {
   matchDictionary, selectPrimaryMatches, extractCartInfo, extractPaymentAmount, RED_BADGE_WARNING, AMOUNT_UNREADABLE, soldOutWarning, extractSoldOutMenus, ttsUiState, STAGE_MIN_SCORE, THIN_STAGE_TEXT_MIN, THIN_STAGE_CARDS_MAX, PAY_METHOD_SIGNAL_IDS, visibleStageAvoids, fallbackStage, detectStage,
-} from './app-core-match.js?v=0.2.6';
+} from './app-core-match.js?v=0.2.7';
 export {
   nextStage, PROVIDERS, DEFAULT_MODELS, VISION_PROMPT, buildVisionPrompt, buildVisionRequest, extractVisionText, parseVisionResponse, VALID_ACTIONS, dictValidate, stageValidate, fitSize, maskKey, spokenSummary,
-} from './app-core-vision.js?v=0.2.6';
+} from './app-core-vision.js?v=0.2.7';

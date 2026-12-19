@@ -1,17 +1,17 @@
 // kiosk-lens UI part 3: BYOK AI, dictionary and settings screens, events and start-up.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, nextStage, maskKey, spokenSummary, PROVIDERS,
-} from './app-core.js?v=0.2.6';
-import { askVision } from './vision.js?v=0.2.6';
+} from './app-core.js?v=0.2.7';
+import { askVision } from './vision.js?v=0.2.7';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
-  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js?v=0.2.6';
+  writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, keyStoreFor, migrateLegacyKey,
+} from './app.js?v=0.2.7';
 import {
   handleFile, analyzePhoto, takePhoto, showNextGuide, runDirectSearch, compressToJpeg, resultText, ACTION_LABEL, CONF_LABEL,
-} from './app-part2.js?v=0.2.6';
+} from './app-part2.js?v=0.2.7';
 
 // ---------- AI (BYOK, optional L2) ----------
 
@@ -20,13 +20,14 @@ function resetAiResult() {
     const node = $(id);
     if (node) { node.hidden = true; if (id !== 'ai-confirm') node.textContent = ''; }
   }
+  const provider = state.settings.provider;
   const btn = $('btn-ai');
-  if (btn) btn.hidden = !hasApiKey();
+  if (btn) btn.hidden = !hasApiKey(provider);
   const cancel = $('btn-ai-cancel');
   if (cancel) cancel.hidden = true;
   const help = $('ai-help');
   if (help) {
-    help.textContent = hasApiKey()
+    help.textContent = hasApiKey(provider)
       ? '버튼을 누르면 사진을 AI가 보고 더 자세히 알려 줘요. 전송 전에 꼭 확인해요.'
       : 'AI 키를 넣으면 사진을 AI가 보고 더 자세히 알려 줘요. 키는 설정 화면에서 넣을 수 있어요.';
   }
@@ -59,9 +60,9 @@ function aiErrorText(code) {
 }
 
 function onAiAsk() {
-  if (!hasApiKey()) { navigate('#/settings'); return; }
-  if (!state.photo || state.result === null) { setAiStatus('사진이 없어요. 다시 찍고 시도해 주세요.'); return; }
   const provider = state.settings.provider;
+  if (!hasApiKey(provider)) { navigate('#/settings'); return; }
+  if (!state.photo || state.result === null) { setAiStatus('사진이 없어요. 다시 찍고 시도해 주세요.'); return; }
   $('ai-confirm-text').textContent = `이 사진은 ${providerName(provider)}로 전송돼요. 카드번호·주민번호·얼굴이 보이면 취소하고 가리고 다시 찍으세요.`;
   $('ai-confirm').hidden = false;
   $('ai-result').hidden = true;
@@ -113,7 +114,7 @@ function renderAiResult(data) {
 
 async function onAiSend() {
   const provider = state.settings.provider;
-  const key = getApiKey();
+  const key = getApiKey(provider);
   if (!key || !state.photo || state.ai.busy) return;
   $('ai-confirm').hidden = true;
   state.ai.busy = true;
@@ -155,7 +156,7 @@ async function onAiSend() {
     state.ai.busy = false;
     state.ai.controller = null;
     if ($('btn-ai-cancel')) $('btn-ai-cancel').hidden = true;
-    if ($('btn-ai')) $('btn-ai').hidden = !hasApiKey();
+    if ($('btn-ai')) $('btn-ai').hidden = !hasApiKey(state.settings.provider);
   }
 }
 
@@ -230,9 +231,12 @@ function syncSettingsForm() {
   if (keyInput) keyInput.value = '';
   const status = $('key-status');
   if (status) {
-    status.textContent = hasApiKey()
-      ? `저장된 키: ${maskKey(getApiKey())} · ${providerName(provider)}`
+    const key = getApiKey(provider);
+    let text = key
+      ? `저장된 키: ${maskKey(key)} · ${providerName(provider)}`
       : '저장된 키가 없어요. 키 없이도 기본 기능이 모두 동작해요.';
+    if (state.keyMigrationNotice) text = `${state.keyMigrationNotice} ${text}`;
+    status.textContent = text;
   }
   applyDisplaySettings();
 }
@@ -245,14 +249,14 @@ function saveKey() {
     if (status) status.textContent = '키를 입력해 주세요.';
     return;
   }
-  writeStore(KEY_STORE, value);
+  writeStore(keyStoreFor(state.settings.provider), value);
   if (input) input.value = '';
   syncSettingsForm();
   if (status) status.textContent = `키를 이 기기에만 저장했어요. 저장된 키: ${maskKey(value)} · ${providerName(state.settings.provider)}`;
 }
 
 function deleteKey() {
-  removeStore(KEY_STORE);
+  removeStore(keyStoreFor(state.settings.provider));
   syncSettingsForm();
   const status = $('key-status');
   if (status) status.textContent = '저장된 키를 삭제했어요. 공용 기기에서는 꼭 삭제해 주세요.';
@@ -302,11 +306,15 @@ function bind() {
   });
 
   // capture
-  $('capture-file-input').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    handleFile(file);
-  });
+  for (const id of ['capture-file-input', 'capture-album-input']) {
+    const input = $(id);
+    if (!input) continue;
+    input.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      handleFile(file);
+    });
+  }
   $('shutter-btn').addEventListener('click', takePhoto);
   $('retry-camera-btn').addEventListener('click', startCamera);
 
@@ -362,6 +370,7 @@ async function init() {
   for (const node of document.querySelectorAll('[data-brand]')) node.textContent = BRAND;
   document.title = formatPageTitle(document.body.dataset.appTitle || '');
   state.settings = loadSettings();
+  migrateLegacyKey();
   applyDisplaySettings();
   bind();
   try {
