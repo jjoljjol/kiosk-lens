@@ -1,5 +1,5 @@
-// Regression tests for v0.2.8 (camera capture size, album/camera inputs, BYOK retry wording,
-// per-provider API key slots, AdSense removal, network-first service worker v0.2.8).
+// Regression tests for v0.2.9 (camera capture size, album/camera inputs, BYOK retry wording,
+// per-provider API key slots, AdSense removal, network-first service worker v0.2.9).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -29,7 +29,7 @@ test('a video element without width/height attributes is sized from videoWidth/v
 
 test('app-part2 processBitmap and takePhoto use sourceDimensions/videoWidth contracts', () => {
   const part2 = read('app-part2.js');
-  assert.match(part2, /import \{[\s\S]*?sourceDimensions[\s\S]*?\} from '\.\/app-core\.js\?v=0\.2\.8'/);
+  assert.match(part2, /import \{[\s\S]*?sourceDimensions[\s\S]*?\} from '\.\/app-core\.js\?v=0\.2\.9'/);
   assert.match(part2, /async function processBitmap\(bitmap, maxSide, quality\) \{\s*const source = sourceDimensions\(bitmap\);\s*const \{ width, height \} = fitSize\(source\.width, source\.height, maxSide\);/);
   assert.ok(!/fitSize\(bitmap\.width \|\| 1, bitmap\.height \|\| 1/.test(part2), 'no 1x1 fallback from video.width');
   assert.match(part2, /async function takePhoto\(\) \{\s*const video = \$\('camera-video'\);\s*if \(!video \|\| !video\.videoWidth\) return;/);
@@ -139,7 +139,7 @@ test('index.html has no AdSense script/meta; hidden placeholders stay; privacy w
   assert.ok(!/pagead2\.googlesyndication\.com/i.test(html));
   const scripts = [...html.matchAll(/<script[^>]*src="([^"]+)"[^>]*>/g)].map((m) => m[0]);
   assert.equal(scripts.length, 1);
-  assert.equal(scripts[0], '<script type="module" src="./app.js?v=0.2.8">');
+  assert.equal(scripts[0], '<script type="module" src="./app.js?v=0.2.9">');
   const slots = html.match(/<aside[^>]*class="ad-slot"[^>]*>/g) || [];
   assert.equal(slots.length, 2, 'two hidden placeholders remain');
   for (const tag of slots) assert.match(tag, /\bhidden\b/);
@@ -150,14 +150,14 @@ test('index.html has no AdSense script/meta; hidden placeholders stay; privacy w
   assert.match(privacy, /현재 Google AdSense를 포함한 어떤 광고·제3자 스크립트도 불러오지 않습니다/);
 });
 
-// ---------- 6. service worker v0.2.8 network-first ----------
+// ---------- 6. service worker v0.2.9 network-first ----------
 
-test('sw.js is v0.2.8 with network-first app shell and cache-first vendor/ocr', () => {
+test('sw.js is v0.2.9 with network-first app shell and cache-first vendor/ocr', () => {
   const sw = read('sw.js');
-  assert.match(sw, /v0\.2\.8/);
-  assert.match(sw, /const CACHE = 'aiorsi-kiosk-lens-v0\.2\.8';/);
+  assert.match(sw, /v0\.2\.9/);
+  assert.match(sw, /const CACHE = 'aiorsi-kiosk-lens-v0\.2\.9';/);
   assert.match(sw, /async function networkFirst\(req\)/);
   assert.match(sw, /async function cacheFirst\(req\)/);
   assert.match(sw, /if \(url\.pathname\.startsWith\(OCR_PATH_PREFIX\)\) \{\s*event\.respondWith\(cacheFirst\(req\)\);\s*\} else \{\s*event\.respondWith\(networkFirst\(req\)\);/);
-  assert.equal(JSON.parse(read('package.json')).version, '0.2.8');
+  assert.equal(JSON.parse(read('package.json')).version, '0.2.9');
 });

@@ -30,12 +30,12 @@ import {
   COLOR_REGION, luminance, grayValue, stretchLut,
   mergeOcrResults, meanConfidence, buttonMaskClass, colorProfile, isStrongRed,
   binarizeRedTextCrop, binarizeDarkTextCrop, detectButtonRegions, floodOutside, binarizeRegionCrop, clearBorderInk,
-} from './ocr-regions.js?v=0.2.8';
+} from './ocr-regions.js?v=0.2.9';
 export {
   OCR_STRETCH, COLOR_SATURATION_MIN, COLOR_REGION, luminance, grayValue, stretchLut,
   bboxOverlapRatio, mergeOcrResults, buttonMaskClass, colorProfile, isStrongRed, binarizeRedTextCrop, binarizeDarkTextCrop,
   detectButtonRegions, floodOutside, binarizeRegionCrop, clearBorderInk,
-} from './ocr-regions.js?v=0.2.8';
+} from './ocr-regions.js?v=0.2.9';
 
 // A first pass with fewer normalized characters than this (or a single line) is "thin" OCR:
 // the app must not claim high stage confidence on it and should try the layout/color passes.
@@ -421,6 +421,18 @@ export function readsCardReceipt(text) {
   return CARD_RECEIPT_READ_RE.test(s) && CARD_RECEIPT_CONTEXT_RE.test(s);
 }
 
+/**
+ * True when the inverted layout (AUTO) pass must still run after the button-region pass.
+ * A thin pass 1 means whole text rows (menu names/prices on a grayscale screen) may be
+ * missing; region crops only read buttons, and their few words can push the merged text
+ * just over the thin threshold, which used to suppress the layout pass that reads the
+ * menu rows (02 BW regression: 63 -> 25 chars). So a thin pass 1 always gets the layout
+ * pass too, regardless of how the region crops scored.
+ */
+export function shouldRunAutoAfterRegion({ pass1Thin, resultThin, hasAction } = {}) {
+  return Boolean(pass1Thin || resultThin || !hasAction);
+}
+
 /** True when colored button regions / a red badge justify the inverted region pass. */
 export function shouldRunRegionPass(result, regions, color) {
   const list = Array.isArray(regions) ? regions : [];
@@ -493,13 +505,15 @@ export async function recognizeImage(image, onProgress) {
     const redBadgeSeen = regions.some((r) => r && r.kind === 'badge');
     let result = await call(prepared.primary, OCR_PSM.singleBlock);
     let passes = 1;
+    const pass1Thin = isThinOcr(result);
 
-    if (isThinOcr(result) && regionAllowed()) {
-      // Sparse pass 1 on a colored screen (e.g. option/payment): read the colored button crops
-      // first — this avoids the garbled AUTO lines that would block the correct crop lines.
+    if ((pass1Thin || !hasActionWord(result.text)) && regionAllowed()) {
+      // Sparse/action-less pass 1 (option, payment, menu screens): read the button crops
+      // first — garbled AUTO lines merged earlier can block the correct crop lines in the
+      // merge (05: a garbled bottom-row AUTO line swallowed the 취소 crop reading).
       result = await runRegionPass(worker, result, regions);
       passes += 1;
-      if (isThinOcr(result) || !hasActionWord(result.text)) {
+      if (shouldRunAutoAfterRegion({ pass1Thin, resultThin: isThinOcr(result), hasAction: hasActionWord(result.text) })) {
         const invBlob = prepared.inverted ? await prepared.inverted() : null;
         if (invBlob && passes < 3) {
           const second = await call(invBlob, OCR_PSM.auto);
@@ -507,7 +521,7 @@ export async function recognizeImage(image, onProgress) {
           result = mergeOcrResults(result, second);
         }
       }
-    } else if (isThinOcr(result) || !hasActionWord(result.text)) {
+    } else if (pass1Thin || !hasActionWord(result.text)) {
       const invBlob = prepared.inverted ? await prepared.inverted() : null;
       if (invBlob) {
         const second = await call(invBlob, OCR_PSM.auto);

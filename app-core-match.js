@@ -6,7 +6,7 @@ import {
   PRIMARY_SCORE, PRIMARY_CONF, CORE_PRIMARY_SCORE, CORE_PRIMARY_CONF, RISK_MIN_SCORE, RISK_MIN_CONF,
   CORE_ACTION_ORDER, isRiskItem,
   round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, flexibleFind, tokenSpan, isBlockedGenericKey, strictConfidenceFor, mergeCompoundResults, formatPrice, findPrices, attachPrices,
-} from './app-core.js?v=0.2.8';
+} from './app-core.js?v=0.2.9';
 
 /**
  * Match normalized OCR text against the dictionary.
@@ -287,6 +287,40 @@ export function extractPaymentAmount(rawText, options = {}) {
 }
 
 export const RED_BADGE_WARNING = '빨간 배지가 보여요 — 품절 메뉴가 있는지 확인하세요.';
+
+// A 품절 badge only makes sense on menu/cart screens. On payment/points/receipt screens
+// red elements are amounts and buttons, and a 품절 warning there is fabricated noise
+// (03 payment screen kept showing one). Unknown screens keep the honest notice.
+export const SOLD_OUT_WARNING_STAGES = Object.freeze(['menu_select', 'cart_confirm', 'unknown']);
+export function soldOutWarningAllowed(stageId) {
+  return SOLD_OUT_WARNING_STAGES.includes(stageId);
+}
+
+/**
+ * Card presentation for one dictionary match. A menu paired with a 품절 badge must not
+ * keep its normal "누르기 / 장바구니에 담겨요" guidance next to the sold-out warning —
+ * the card flips to avoid with sold-out meaning/effect instead.
+ */
+export function matchCardPresentation(match, item, soldOutMenus) {
+  const soldOut = Boolean(match && Array.isArray(soldOutMenus)
+    && soldOutMenus.some((s) => s && s.id && s.id === match.id));
+  if (soldOut) {
+    return {
+      soldOut: true,
+      action: 'avoid',
+      meaning: '품절된 메뉴예요. 지금은 주문할 수 없어요.',
+      effect: '눌러도 주문할 수 없어요. 다른 메뉴를 고르세요.',
+      tip: '',
+    };
+  }
+  return {
+    soldOut: false,
+    action: (item && item.action) || (match && match.action) || 'neutral',
+    meaning: item ? item.meaning : '',
+    effect: item ? item.effect : '',
+    tip: item ? (item.tip || '') : '',
+  };
+}
 export const AMOUNT_UNREADABLE = '금액을 못 읽었어요 — 화면의 총 결제금액을 직접 확인하세요.';
 
 /** Warning sentence for a sold-out menu ("딸기라떼 — 품절된 메뉴예요. 누를 수 없어요. 다른 메뉴를 고르세요."). */
@@ -527,7 +561,8 @@ export function detectStage(matches, rules, evidence) {
   // v0.2.6: a red badge was detected on screen — never claim "high" stage confidence.
   // When 품절 itself was not read, also flag the honest "check for a sold-out menu" notice.
   const soldOutMatched = list.some((m) => m.id === 'sold-out');
-  const redBadgeNotice = Boolean(evidence && evidence.redBadgeSeen === true && !soldOutMatched);
+  const redBadgeNotice = Boolean(evidence && evidence.redBadgeSeen === true && !soldOutMatched
+    && soldOutWarningAllowed(best.rule.id));
   if (evidence && evidence.redBadgeSeen === true && confidence === 'high') confidence = 'medium';
   const out = make(best.rule, confidence, best.score, list.map((m) => m.id));
   out.redBadgeNotice = redBadgeNotice;

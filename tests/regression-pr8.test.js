@@ -1,4 +1,4 @@
-// Regression tests for v0.2.8 (reviewer patch: 03 payment · 05 menu select · 06 point).
+// Regression tests for v0.2.9 (reviewer patch: 03 payment · 05 menu select · 06 point).
 // Covers: white + red-border 취소 button (red-outline), small red 품절 badge + row label,
 // big red total 12,400원 (red-text crop + extractPaymentAmount), sold-out warning text and
 // confidence demotion when a red badge is seen but 품절 was not read, removal of the
@@ -91,7 +91,7 @@ test('white button with a thin red border (취소) is detected as a red-outline 
   for (const [x0, y0] of [[80, 300], [820, 300], [80, 430], [820, 430]]) {
     assert.ok(regions.some((r) => r.x0 === x0 && r.y0 === y0), `filled button at ${x0},${y0} missing`);
   }
-  // The thin gray outline (이전) is emitted as a neutral outline button region (v0.2.8),
+  // The thin gray outline (이전) is emitted as a neutral outline button region (v0.2.9),
   // not as a filled button.
   const grayOutline = regions.find((r) => r.x0 === 80 && r.y0 === 740 && r.x1 === 760);
   assert.ok(grayOutline && grayOutline.kind === 'outline', 'gray outline button is an outline region');
@@ -374,7 +374,7 @@ test('light-tint colored buttons with white letters keep light-on-dark polarity 
   }
 });
 
-test('v0.2.8 OCR/UI source contracts: red-outline, badge, badge-row, red-text, PSM 7 and result wiring', () => {
+test('v0.2.9 OCR/UI source contracts: red-outline, badge, badge-row, red-text, PSM 7 and result wiring', () => {
   const ocr = read('ocr.js') + '\n' + read('ocr-regions.js');
   for (const re of [/red-outline/, /badge-row/, /red-text/, /binarizeRedTextCrop/, /binarizeDarkTextCrop/,
     /badgeMinAreaRatio:\s*0\.0005/, /badgeMinSide:\s*20/, /redBadgeSeen/, /OCR_PSM\.singleLine/, /kind === 'badge'/]) {

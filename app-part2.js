@@ -2,15 +2,15 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-  extractPaymentAmount, extractSoldOutMenus, soldOutWarning, RED_BADGE_WARNING, AMOUNT_UNREADABLE, sourceDimensions,
-} from './app-core.js?v=0.2.8';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.8';
+  extractPaymentAmount, extractSoldOutMenus, soldOutWarning, soldOutWarningAllowed, matchCardPresentation, RED_BADGE_WARNING, AMOUNT_UNREADABLE, sourceDimensions,
+} from './app-core.js?v=0.2.9';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.9';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto,
-} from './app.js?v=0.2.8';
+} from './app.js?v=0.2.9';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -201,7 +201,9 @@ function resultText(result) {
   }
   if (result.paymentAmount) extra.push(`결제 금액은 ${result.paymentAmount}이에요.`);
   else if (result.paymentUnreadable) extra.push(AMOUNT_UNREADABLE);
-  for (const s of result.soldOutMenus || []) extra.push(soldOutWarning(s.name));
+  if (soldOutWarningAllowed(result.stage && result.stage.stageId)) {
+    for (const s of result.soldOutMenus || []) extra.push(soldOutWarning(s.name));
+  }
   return [base, ...extra].join(' ').replace(/\s+/g, ' ').trim();
 }
 
@@ -217,7 +219,9 @@ function renderMatchCard(m) {
   // OCR text is normalized to lowercase; show an all-caps label (HOT · ICE · QR ...) as written on screen.
   if (item && item.label && shown && /^[A-Z0-9 .]+$/.test(item.label) && normalizeOcr(shown) === normalizeOcr(item.label)) shown = item.label;
   heading.append(document.createTextNode(`“${shown}”`));
-  const action = (item && item.action) || m.action || 'neutral';
+  // A sold-out menu card flips to avoid + sold-out guidance (no "누르기/담겨요" contradiction).
+  const pres = matchCardPresentation(m, item, state.result ? state.result.soldOutMenus : []);
+  const action = pres.action;
   if (item && item.label && item.label !== shown) heading.append(el('span', 'ocr-meta neutral', item.label));
   body.append(heading);
   if (item) {
@@ -228,18 +232,15 @@ function renderMatchCard(m) {
       if (state.result.paymentAmount) body.append(el('p', 'price', `결제 금액: ${state.result.paymentAmount}`));
       else if (state.result.paymentUnreadable) body.append(el('p', 'price', AMOUNT_UNREADABLE));
     }
-    if (state.result && (state.result.soldOutMenus || []).some((s) => s.id && s.id === m.id)) {
-      body.append(el('p', 'warning', '품절된 메뉴예요. 누를 수 없어요. 다른 메뉴를 고르세요.'));
-    }
     // Show the button that is actually on screen (결제하기 vs 주문하기) instead of assuming one.
-    let meaning = item.meaning;
+    let meaning = pres.meaning;
     if (m.id === 'cart' && state.result && state.result.payButtonWord) {
       meaning = meaning.replace('"결제하기" 또는 "주문하기"', `"${state.result.payButtonWord}"`);
     }
-    body.append(el('p', 'meaning', meaning));
-    body.append(el('p', 'effect', `누르면: ${item.effect}`));
-    if (item.tip) body.append(el('p', 'tip', `팁: ${item.tip}`));
-    const sb = speakButton(`${item.label}. ${m.price ? '가격 ' + m.price + '. ' : ''}${meaning} ${item.effect}${item.tip ? ' ' + item.tip : ''}`);
+    body.append(el('p', pres.soldOut ? 'warning' : 'meaning', meaning));
+    body.append(el('p', 'effect', `누르면: ${pres.effect}`));
+    if (pres.tip) body.append(el('p', 'tip', `팁: ${pres.tip}`));
+    const sb = speakButton(`${item.label}. ${m.price ? '가격 ' + m.price + '. ' : ''}${meaning} ${pres.effect}${pres.tip ? ' ' + pres.tip : ''}`);
     if (sb) li.append(body, sb); else li.append(body);
   } else {
     const sb = speakButton(shown);
@@ -287,8 +288,10 @@ function renderResult() {
     paySummary.textContent = payLine;
     paySummary.hidden = !payLine || r.noText;
   }
-  const soldWarnings = (r.soldOutMenus || []).map((s) => soldOutWarning(s.name));
-  const soldNames = (r.soldOutMenus || []).map((s) => s.name).filter(Boolean);
+  // 품절 warnings only on menu/cart screens — never fabricated on payment/points screens.
+  const soldAllowed = soldOutWarningAllowed(st.stageId);
+  const soldWarnings = soldAllowed ? (r.soldOutMenus || []).map((s) => soldOutWarning(s.name)) : [];
+  const soldNames = soldAllowed ? (r.soldOutMenus || []).map((s) => s.name).filter(Boolean) : [];
 
   // ② 지금 하실 일
   const nowList = $('now-list');
@@ -322,6 +325,7 @@ function renderResult() {
     const avoid = visibleStageAvoids(st.avoid || [], r.text);
     for (const m of r.matches) {
       const it = dictItem(m.id);
+      if (m.id === 'sold-out' && !soldAllowed) continue;
       if (it && it.action === 'avoid' && visibleStageAvoids([it.label], r.text).length && !avoid.some((a) => a.includes(it.label))) avoid.push(it.label);
     }
     const front = [...soldWarnings];
@@ -459,5 +463,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.8';
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.9';
 export { compressToJpeg, loadImageElement, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };

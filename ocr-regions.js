@@ -634,8 +634,14 @@ export function binarizeRegionCrop(rgba, width, height, coloredHint, options = {
   // White letters are a small bright minority on a darker fill. A slate/gray fill has no
   // saturated pixels and two-character labels are only ~3% bright, so saturation/bright
   // floors alone miss it; a light fill with dark letters is mostly bright instead.
+  // A light-gray fill (lum ~240) is classified as page background, so the flood swallows
+  // it and "inside" is only the dark letter islands plus their antialias fringe. That
+  // fringe reads as a bright minority and flips polarity, erasing the label (01 취소).
+  // A real colored/slate fill stays inside and fills most of the crop, so require the
+  // inside area to be a substantial fraction before treating letters as light-on-dark.
+  const insideRatio = total ? insideN / total : 0;
   const lightText = insideN
-    ? (brightRatio >= 0.01 && brightRatio <= 0.45 && meanCg < 180
+    ? (insideRatio >= 0.25 && brightRatio >= 0.01 && brightRatio <= 0.45 && meanCg < 180
       && (satRatio >= opts.lightTextSatRatio || meanLum < 200 || meanCg < 140))
     : coloredHint === true;
   for (let i = 0, p = 0; i < rgba.length && p < total; i += 4, p += 1) {
