@@ -6,7 +6,7 @@ import {
   PRIMARY_SCORE, PRIMARY_CONF, CORE_PRIMARY_SCORE, CORE_PRIMARY_CONF, RISK_MIN_SCORE, RISK_MIN_CONF,
   CORE_ACTION_ORDER, isRiskItem,
   round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, flexibleFind, tokenSpan, isBlockedGenericKey, strictConfidenceFor, mergeCompoundResults, formatPrice, findPrices, attachPrices,
-} from './app-core.js?v=0.2.7';
+} from './app-core.js?v=0.2.8';
 
 /**
  * Match normalized OCR text against the dictionary.
@@ -235,12 +235,18 @@ export function extractPaymentAmount(rawText, options = {}) {
   const lines = text.split(/\r?\n/);
   const totalRe = /(총\s*결제\s*금액|총\s*결제\s*금|결제\s*금액|결제\s*금|총\s*금액|총금액|합계\s*금액|합계|총액)/;
   const amountRe = /(\d[\d,.\s]*\d|\d)\s*원/;
-  const standaloneRe = /^\s*(\d{1,3}(?:[,.]\d{3})+|\d{3,})\s*원\s*$/;
+  const standaloneRe = /^\s*(\d{1,3}(?:[,.]\d{3})+|\d{3,})\s*(?:원|[^\d\s])?\s*$/;
   const amountIn = (s) => {
-    const m = amountRe.exec(String(s || ''));
-    if (!m) return '';
-    const price = formatPrice(m[0]);
-    return price && /\d/.test(price) && price.replace(/[^\d]/g, '').length >= 3 ? price : '';
+    const str = String(s || '');
+    const m = amountRe.exec(str);
+    if (m) {
+      const price = formatPrice(m[0]);
+      if (price && price.replace(/[^\d]/g, '').length >= 3) return price;
+    }
+    // 원 mangled by OCR ("12,4008", "12,400°"): a thousands-grouped number next to the
+    // total label is the amount; findPrices already accepts that shape.
+    const grouped = findPrices(str).find((p) => p.price.replace(/[^\d]/g, '').length >= 4);
+    return grouped ? grouped.price : '';
   };
   const standaloneAmounts = () => {
     const out = [];
@@ -525,5 +531,11 @@ export function detectStage(matches, rules, evidence) {
   if (evidence && evidence.redBadgeSeen === true && confidence === 'high') confidence = 'medium';
   const out = make(best.rule, confidence, best.score, list.map((m) => m.id));
   out.redBadgeNotice = redBadgeNotice;
+  if (best.rule.id === 'pay_method') {
+    // Never name a payment method that was not read on screen (e.g. 현금 on a card-only screen).
+    const methodNames = [['card', '신용카드'], ['easy-pay', '간편결제'], ['cash', '현금']];
+    const seen = methodNames.filter(([id]) => list.some((m) => m.id === id && m.score >= 0.75)).map(([, name]) => name);
+    out.pressNow = seen.length ? [`${seen.join(' · ')} 중 하나`] : ['결제 방법 중 하나'];
+  }
   return out;
 }
