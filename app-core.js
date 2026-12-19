@@ -435,7 +435,7 @@ export { round, CORE_KEYS, toHalfWidth, findNumericBoundary, findWordBoundary, f
 // live in app-core-match.js; next-stage, vision, validation and helpers live in app-core-vision.js.
 export {
   matchDictionary, selectPrimaryMatches, extractCartInfo, extractPaymentAmount, RED_BADGE_WARNING, AMOUNT_UNREADABLE, soldOutWarning, extractSoldOutMenus, ttsUiState, STAGE_MIN_SCORE, THIN_STAGE_TEXT_MIN, THIN_STAGE_CARDS_MAX, PAY_METHOD_SIGNAL_IDS, visibleStageAvoids, fallbackStage, detectStage,
-} from './app-core-match.js?v=0.2.7';
+} from './app-core-match.js?v=0.2.8';
 export {
   nextStage, PROVIDERS, DEFAULT_MODELS, VISION_PROMPT, buildVisionPrompt, buildVisionRequest, extractVisionText, parseVisionResponse, VALID_ACTIONS, dictValidate, stageValidate, fitSize, maskKey, spokenSummary,
-} from './app-core-vision.js?v=0.2.7';
+} from './app-core-vision.js?v=0.2.8';

@@ -1,17 +1,17 @@
 // kiosk-lens UI part 3: BYOK AI, dictionary and settings screens, events and start-up.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, nextStage, maskKey, spokenSummary, PROVIDERS,
-} from './app-core.js?v=0.2.7';
-import { askVision } from './vision.js?v=0.2.7';
+} from './app-core.js?v=0.2.8';
+import { askVision } from './vision.js?v=0.2.8';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, keyStoreFor, migrateLegacyKey,
-} from './app.js?v=0.2.7';
+} from './app.js?v=0.2.8';
 import {
   handleFile, analyzePhoto, takePhoto, showNextGuide, runDirectSearch, compressToJpeg, resultText, ACTION_LABEL, CONF_LABEL,
-} from './app-part2.js?v=0.2.7';
+} from './app-part2.js?v=0.2.8';
 
 // ---------- AI (BYOK, optional L2) ----------
 
