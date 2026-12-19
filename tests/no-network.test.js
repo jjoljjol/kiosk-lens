@@ -27,7 +27,7 @@ test('L1 core (app-core, ocr, app) has no analysis fetch / XHR', () => {
   assert.ok(!/XMLHttpRequest/.test(ocr), 'ocr.js must not use XMLHttpRequest');
   assert.deepEqual(hostsIn(ocr), [], 'ocr.js has no remote URLs');
 
-  const app = read('app.js');
+  const app = read('app.js') + '\n' + read('app-part2.js') + '\n' + read('app-part3.js');
   assert.ok(!/XMLHttpRequest/.test(app), 'app.js must not use XMLHttpRequest');
   const fetches = [...app.matchAll(/\bfetch\s*\(([^)]*)\)/g)].map((m) => m[1]);
   assert.ok(fetches.length > 0, 'dictionary/rules are loaded from same-origin static files');
@@ -93,7 +93,7 @@ test('privacy promise is visible: notice banner, upload-0 text, no photo storage
   assert.match(html, /최종 안내는 키오스크 화면과 직원에게 확인하세요/);
   assert.match(html, /사진은 서버에 저장하지 않아요/);
   assert.match(html, /찍은 사진은 저장하지 않아요/);
-  const app = read('app.js');
+  const app = read('app.js') + '\n' + read('app-part2.js') + '\n' + read('app-part3.js');
   assert.match(app, /이 사진은 \$\{providerName\(provider\)\}로 전송돼요\. 카드번호·주민번호·얼굴이 보이면 취소하고 가리고 다시 찍으세요\./);
   assert.ok(!/localStorage\.setItem\([^)]*photo/i.test(app), 'photos are never stored');
 });
@@ -122,7 +122,7 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   const sw = read('sw.js');
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.0', './app.js?v=0.2.0', './app-core.js', './vision.js', './ocr.js',
+    './index.html', './styles.css?v=0.2.0', './app.js', './app-part2.js', './app-part3.js', './app-core.js', './vision.js', './ocr.js',
     './data/kiosk-dictionary.json', './data/kiosk-dictionary-extra.json', './data/stage-rules.json',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',
@@ -132,7 +132,7 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   }
   assert.deepEqual(hostsIn(sw), [], 'service worker only handles same-origin assets');
   assert.match(sw, /new URL\(req\.url\)\.origin !== self\.location\.origin/);
-  for (const rel of ['icon-192.png', 'icon-512.png', 'icon.svg', 'index.html', 'styles.css', 'app.js', 'app-core.js', 'vision.js', 'ocr.js', 'data/kiosk-dictionary.json', 'data/kiosk-dictionary-extra.json', 'data/stage-rules.json', 'vendor/ocr/SHA256SUMS', 'vendor/ocr/THIRD-PARTY-NOTICES.md', 'robots.txt', 'sitemap.xml', 'privacy.html', 'terms.html', 'README.md', 'LICENSE']) {
+  for (const rel of ['icon-192.png', 'icon-512.png', 'icon.svg', 'index.html', 'styles.css', 'app.js', 'app-part2.js', 'app-part3.js', 'app-core.js', 'vision.js', 'ocr.js', 'data/kiosk-dictionary.json', 'data/kiosk-dictionary-extra.json', 'data/stage-rules.json', 'vendor/ocr/SHA256SUMS', 'vendor/ocr/THIRD-PARTY-NOTICES.md', 'robots.txt', 'sitemap.xml', 'privacy.html', 'terms.html', 'README.md', 'LICENSE']) {
     assert.ok(statSync(join(root, rel)).size > 0, `${rel} exists`);
   }
 });
