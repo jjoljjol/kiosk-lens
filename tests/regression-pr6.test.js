@@ -62,7 +62,7 @@ function match(text, options = {}) {
 // ---------- 1. OCR config / preprocessing helpers ----------
 
 test('OCR passes use explicit PSM: SINGLE_BLOCK first, AUTO layout pass for the colored buttons', () => {
-  assert.deepEqual(OCR_PSM, { singleBlock: '6', auto: '3' });
+  assert.deepEqual(OCR_PSM, { singleBlock: '6', auto: '3', singleLine: '7' });
   const src = read('ocr.js');
   assert.match(src, /OCR_PSM\.singleBlock/);
   assert.match(src, /OCR_PSM\.auto/);
