@@ -373,7 +373,7 @@ test('light-tint colored buttons with white letters keep light-on-dark polarity 
 });
 
 test('v0.2.6 OCR/UI source contracts: red-outline, badge, badge-row, red-text, PSM 7 and result wiring', () => {
-  const ocr = read('ocr.js');
+  const ocr = read('ocr.js') + '\n' + read('ocr-regions.js');
   for (const re of [/red-outline/, /badge-row/, /red-text/, /binarizeRedTextCrop/, /binarizeDarkTextCrop/,
     /badgeMinAreaRatio:\s*0\.0005/, /badgeMinSide:\s*20/, /redBadgeSeen/, /OCR_PSM\.singleLine/, /kind === 'badge'/]) {
     assert.match(ocr, re, `ocr.js has ${re}`);
