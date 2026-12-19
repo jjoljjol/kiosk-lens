@@ -10,7 +10,9 @@ import {
 } from '../app-core.js';
 
 const rules = JSON.parse(readFileSync(new URL('../data/stage-rules.json', import.meta.url), 'utf8'));
-const dictRaw = JSON.parse(readFileSync(new URL('../data/kiosk-dictionary.json', import.meta.url), 'utf8'));
+const dictMain = JSON.parse(readFileSync(new URL('../data/kiosk-dictionary.json', import.meta.url), 'utf8'));
+const dictExtra = JSON.parse(readFileSync(new URL('../data/kiosk-dictionary-extra.json', import.meta.url), 'utf8'));
+const dictRaw = { ...dictMain, items: [...dictMain.items, ...dictExtra.items] };
 const dict = { ...dictRaw, stageIds: rules.stages.map((s) => s.id) };
 const items = dict.items;
 

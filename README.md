@@ -33,11 +33,11 @@ L2 제공사(어댑터 3종, `vision.js`):
 
 ## 데이터
 
-- `data/kiosk-dictionary.json` — **160개 항목**, 카테고리 7종(`주문 시작 · 메뉴·옵션 · 결제 · 적립·할인 · 발권·수납 · 신분증 · 공통UI`). 압축(한 줄) JSON.
+- `data/kiosk-dictionary.json` + `data/kiosk-dictionary-extra.json` — 합계 **160개 항목**(앞 94 + 뒤 66), 카테고리 7종(`주문 시작 · 메뉴·옵션 · 결제 · 적립·할인 · 발권·수납 · 신분증 · 공통UI`). 압축(한 줄) JSON을 앱이 시작할 때 합쳐 씁니다.
   스키마 `{ id, category, label, aliases[], meaning, effect, tip, action: 'press'|'avoid'|'neutral', stageHints[] }`.
   `kiosk-practice/kiosk-terms.js`의 42개 항목은 **같은 id·같은 대표 표기·같은 말투(~해요체)**로 옮기고 대표 항목을 더해 160개로 늘렸습니다.
 - `data/stage-rules.json` — 단계 15종: `start_touch`, `store_type`, `menu_select`, `option_basic`, `option_extra`, `cart_confirm`, `point_confirm`, `pay_method`, `card_receipt`, `done_receipt`, `hospital_checkin`, `hospital_pay`, `civil_doc`, `ticket`, `unknown`(폴백). 각 단계에 `title · guidance · pressNow[] · avoid[] · keywords[] · next`.
-- 생성기: `tools/gen-dict.mjs` (`node tools/gen-dict.mjs` → JSON 재생성 + 중복 alias/카테고리/단계 검사).
+- 데이터 검증은 `dictValidate`·`stageValidate`(`tests/app-core.test.js`)가 합니다.
 
 ## 엔진 (DOM 없는 순수 함수 · `node --test`)
 
@@ -68,7 +68,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 ## 프라이버시
 
 - 사진은 서버 저장 0 · 브라우저 메모리에서만 처리하고 결과 화면을 벗어나면 참조 해제. `localStorage`에 사진을 저장하지 않음.
-- L1은 분석 네트워크 호출 0. 앱 로직(`app-core.js`, `ocr.js`, `app.js`)에서 바깥으로 나가는 요청은 없다(같은 출처 JSON 2개 제외). `tests/no-network.test.js`로 강제.
+- L1은 분석 네트워크 호출 0. 앱 로직(`app-core.js`, `ocr.js`, `app.js`)에서 바깥으로 나가는 요청은 없다(같은 출처 JSON 3개 제외). `tests/no-network.test.js`로 강제.
 - L2는 사용자가 키를 넣고 버튼을 누를 때만 선택한 제공사 도메인 1곳으로 1회 전송.
 - 자세한 내용: [privacy.html](./privacy.html) · [terms.html](./terms.html)
 
@@ -81,7 +81,6 @@ L2 제공사(어댑터 3종, `vision.js`):
 ```bash
 python3 -m http.server 8080     # http://localhost:8080/
 node --test                     # 단위 테스트
-node tools/gen-dict.mjs         # 사전·단계 규칙 재생성
 ```
 
 ## 테스트 구성 (`tests/`)
