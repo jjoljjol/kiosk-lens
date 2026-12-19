@@ -2,14 +2,14 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-} from './app-core.js';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js';
+} from './app-core.js?v=0.2.3';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.3';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js';
+} from './app.js?v=0.2.3';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -436,5 +436,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js';
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.3';
 export { compressToJpeg, loadImageElement, enhanceCanvas, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };

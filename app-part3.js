@@ -1,17 +1,17 @@
 // kiosk-lens UI part 3: BYOK AI, dictionary and settings screens, events and start-up.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, nextStage, maskKey, spokenSummary, PROVIDERS,
-} from './app-core.js';
-import { askVision } from './vision.js';
+} from './app-core.js?v=0.2.3';
+import { askVision } from './vision.js?v=0.2.3';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js';
+} from './app.js?v=0.2.3';
 import {
   handleFile, analyzePhoto, takePhoto, showNextGuide, runDirectSearch, compressToJpeg, resultText, ACTION_LABEL, CONF_LABEL,
-} from './app-part2.js';
+} from './app-part2.js?v=0.2.3';
 
 // ---------- AI (BYOK, optional L2) ----------
 
@@ -370,7 +370,7 @@ async function init() {
   if (routeFromHash() === 'result') history.replaceState(null, '', '#/');
   showView(routeFromHash());
   if ('serviceWorker' in navigator) {
-    const registerSw = () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); };
+    const registerSw = () => { navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => {}); };
     if (document.readyState === 'complete') registerSw();
     else window.addEventListener('load', registerSw, { once: true });
   }

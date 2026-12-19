@@ -4,7 +4,7 @@
 
 - 라이브: https://jjoljjol.github.io/kiosk-lens/
 - 집에서 미리 연습하기(짝꿍 앱): https://jjoljjol.github.io/kiosk-practice/
-- 브랜드: AIorSI · 버전 0.2.2 (MVP · Phase 1.5)
+- 브랜드: AIorSI · 버전 0.2.3 (MVP · Phase 1.5)
 - 서버 없음 · 정적 GitHub Pages · 빌드 없음
 
 ## 두 단계 분석 구조
@@ -85,12 +85,19 @@ python3 -m http.server 8080     # http://localhost:8080/
 node --test                     # 단위 테스트
 ```
 
+## 캐시 버스팅 · Service Worker (v0.2.3)
+
+- 정적 자산 버전 쿼리 `?v=0.2.3`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
+- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.3`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
+- 요청 전략: 앱 셸(HTML·CSS·JS·JSON·매니페스트·아이콘)은 **network-first**(`cache: 'no-cache'`로 재검증, 오프라인일 때만 캐시 폴백 · 내비게이션은 `index.html` 폴백), 대용량 고정 자산 `vendor/ocr/`만 **cache-first**. `vendor/ocr/tesseract.esm.min.js`의 지연 import는 고정 자산이라 쿼리를 붙이지 않습니다.
+
 ## 테스트 구성 (`tests/`)
 
 - `app-core.test.js` — 사전 150+·`dictValidate`, 대표 20케이스+ 매칭, OCR 오인식, 신뢰도 가중, 단계 14종+폴백, `parseVisionResponse` 4케이스, `buildVisionRequest` 3개 제공사 골든, 헬퍼
 - `vision.test.js` — fetch 주입식 어댑터(성공·재시도·실패·타임아웃·취소·키 비노출)
 - `ocr.test.js` — Tesseract 설정·자산 해시·단어 평탄화
 - `no-network.test.js` — L1 fetch/XHR 부재, L2 도메인 제한, 광고 자리, 프라이버시 문구, PWA 자산, 실명·개인정보 부재
+- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.3`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
 
 ## 라이선스
 
