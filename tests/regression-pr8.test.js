@@ -1,4 +1,4 @@
-// Regression tests for v0.2.6 (reviewer patch: 03 payment · 05 menu select · 06 point).
+// Regression tests for v0.2.7 (reviewer patch: 03 payment · 05 menu select · 06 point).
 // Covers: white + red-border 취소 button (red-outline), small red 품절 badge + row label,
 // big red total 12,400원 (red-text crop + extractPaymentAmount), sold-out warning text and
 // confidence demotion when a red badge is seen but 품절 was not read, removal of the
@@ -372,7 +372,7 @@ test('light-tint colored buttons with white letters keep light-on-dark polarity 
   }
 });
 
-test('v0.2.6 OCR/UI source contracts: red-outline, badge, badge-row, red-text, PSM 7 and result wiring', () => {
+test('v0.2.7 OCR/UI source contracts: red-outline, badge, badge-row, red-text, PSM 7 and result wiring', () => {
   const ocr = read('ocr.js') + '\n' + read('ocr-regions.js');
   for (const re of [/red-outline/, /badge-row/, /red-text/, /binarizeRedTextCrop/, /binarizeDarkTextCrop/,
     /badgeMinAreaRatio:\s*0\.0005/, /badgeMinSide:\s*20/, /redBadgeSeen/, /OCR_PSM\.singleLine/, /kind === 'badge'/]) {

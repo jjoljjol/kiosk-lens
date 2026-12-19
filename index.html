@@ -13,12 +13,11 @@
 <meta property="og:url" content="https://jjoljjol.github.io/kiosk-lens/">
 <meta property="og:site_name" content="AIorSI">
 <meta property="og:locale" content="ko_KR">
-<meta name="google-adsense-account" content="ca-pub-9123074917105769">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"카메라로 키오스크 화면 읽어 주는 도우미","alternateName":"키오스크 렌즈","url":"https://jjoljjol.github.io/kiosk-lens/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"ko","description":"Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.","author":{"@type":"Organization","name":"AIorSI"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["브라우저 안 OCR(글자 읽기)로 키오스크 화면 안내","큰 글씨와 음성(TTS) 안내","키오스크 단어 사전 160개","AI 키 없이 오프라인 동작","선택: 내 AI 키(BYOK)로 Vision AI에게 자세히 묻기"]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"사진이 서버로 올라가나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 사진은 브라우저 메모리에서만 처리하고 저장하지 않아요. 기본 모드는 인터넷 분석 호출이 없어요."}},{"@type":"Question","name":"AI 키가 꼭 필요한가요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 키 없이도 글자 읽기와 안내가 모두 동작해요. AI 키는 더 자세히 묻고 싶을 때만 선택으로 넣으면 돼요."}},{"@type":"Question","name":"카메라를 쓸 수 없을 때는요?","acceptedAnswer":{"@type":"Answer","text":"사진 올리기로 대신할 수 있어요. 휴대폰 앨범이나 기본 카메라로 찍은 사진을 고르면 돼요."}},{"@type":"Question","name":"안내가 틀릴 수도 있나요?","acceptedAnswer":{"@type":"Answer","text":"네, 안내는 연습용·참고용이에요. 실제 결제와 개인정보가 보이는 화면은 찍지 말고, 최종 내용은 키오스크 화면과 직원에게 확인하세요."}}]},{"@type":"HowTo","name":"키오스크 화면을 찍어 사용법 알아보기","totalTime":"PT1M","tool":[{"@type":"HowToTool","name":"카메라가 있는 스마트폰"}],"step":[{"@type":"HowToStep","name":"카메라로 찍기","text":"홈에서 카메라로 찍어서 물어보기를 누르고 키오스크 화면을 네모 안에 맞춰 찍어요."},{"@type":"HowToStep","name":"안내 읽기","text":"지금 화면이 무엇인지, 지금 누를 것과 조심할 것을 큰 글씨와 음성으로 들어요."},{"@type":"HowToStep","name":"다음 단계","text":"다음엔 뭘 눌러요? 버튼으로 다음에 누를 것을 확인해요."}]}]}</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css?v=0.2.6">
+<link rel="stylesheet" href="./styles.css?v=0.2.7">
 </head>
 <body data-app-title="카메라로 키오스크 화면 읽어 주는 도우미">
 <a class="skip-link" href="#app">본문으로 바로 가기</a>
@@ -46,7 +45,7 @@
       <a class="big-btn" href="#/dictionary"><span aria-hidden="true">📖</span> 키오스크 단어 사전</a>
       <a class="big-btn" href="#/settings"><span aria-hidden="true">⚙️</span> AI 키 설정(고급)</a>
     </div>
-    <input type="file" id="home-file-input" accept="image/*" capture="environment" hidden>
+    <input type="file" id="home-file-input" accept="image/*" aria-label="앨범에서 사진 고르기" hidden>
     <p class="practice-link"><a href="https://jjoljjol.github.io/kiosk-practice/">집에서 미리 연습하기 →</a></p>
     <p class="privacy-line"><span aria-hidden="true">🔒</span> 사진은 서버에 저장하지 않아요. 이 브라우저 안에서만 처리해요. AI 키가 없어도 모든 기능이 동작해요.</p>
     <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="home-bottom"></aside>
@@ -65,8 +64,10 @@
     </div>
     <div class="upload-wrap">
       <p class="hint" id="upload-hint">사진을 올리거나 아래 네모에 끌어다 놓아도 돼요. 카메라 권한을 허용하지 않아도 사진 올리기는 됩니다.</p>
-      <label class="big-btn primary" for="capture-file-input"><span aria-hidden="true">🖼️</span> 사진 올리기 (카메라·앨범)</label>
-      <input type="file" id="capture-file-input" accept="image/*" capture="environment" hidden>
+      <label class="big-btn" for="capture-file-input"><span aria-hidden="true">📷</span> 사진 찍기 (카메라)</label>
+      <input type="file" id="capture-file-input" accept="image/*" capture="environment" aria-label="카메라로 사진 찍기" hidden>
+      <label class="big-btn primary" for="capture-album-input"><span aria-hidden="true">🖼️</span> 사진 올리기 (앨범)</label>
+      <input type="file" id="capture-album-input" accept="image/*" aria-label="앨범에서 사진 고르기" hidden>
       <div id="drop-zone" class="drop-zone" tabindex="-1">여기에 사진을 끌어다 놓아도 돼요</div>
       <button type="button" id="retry-camera-btn" class="link-btn">카메라 다시 켜기</button>
     </div>
@@ -197,7 +198,7 @@
         <button type="button" id="key-save" class="btn">키 저장</button>
         <button type="button" id="key-delete" class="btn ghost">키 삭제</button>
       </div>
-      <p class="hint">키를 넣고 결과 화면에서 <strong>🤖 AI에게 자세히 묻기</strong>를 누를 때만, 축소한 사진 1장이 선택한 제공사로 한 번 전송돼요. 중개 서버는 없어요.</p>
+      <p class="hint">키를 넣고 결과 화면에서 <strong>🤖 AI에게 자세히 묻기</strong>를 누를 때만, 축소한 사진 1장을 선택한 제공사로 보내요. 답이 잘 오지 않으면 실패 시 1회 다시 보내요(최대 2회). 중개 서버는 없어요. 제공사마다 키를 따로 저장해요.</p>
     </div>
     <div class="card">
       <h2>음성·화면 설정</h2>
@@ -213,7 +214,6 @@
   <p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/kiosk-lens">GitHub</a></p>
   <p class="hint">모든 글자 읽기와 안내는 브라우저 안에서 이루어져요. 사진은 서버에 저장하지 않아요.</p>
 </footer>
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
-<script type="module" src="./app.js?v=0.2.6"></script>
+<script type="module" src="./app.js?v=0.2.7"></script>
 </body>
 </html>
