@@ -1,43 +1,214 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" data-size="normal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>카메라로 키오스크 화면 읽어 주는 도우미 · AIorSI</title>
-<meta name="description" content="Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.">
+<meta name="description" content="키오스크 사용법이 헷갈리세요? 폰 카메라로 키오스크 화면을 찍으면 브라우저 안에서 글자를 읽어(OCR) 버튼의 뜻과 지금 누를 것을 큰 글씨·음성으로 알려 드려요. 어르신 키오스크 도우미 — 카페 키오스크 주문법, 병원 키오스크 접수, 무인민원발급기 사용법, 승차권 발권까지. AI 키 없이 오프라인 동작, 사진 서버 저장 0.">
+<meta name="keywords" content="키오스크 사용법, 키오스크 화면 읽기, 어르신 키오스크, 카페 키오스크 주문법, 병원 키오스크 접수, 무인민원발급기 사용법">
 <link rel="canonical" href="https://jjoljjol.github.io/kiosk-lens/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="카메라로 키오스크 화면 읽어 주는 도우미 · AIorSI">
-<meta property="og:description" content="Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.">
+<meta property="og:description" content="폰 카메라로 키오스크 화면을 찍으면 버튼의 뜻과 지금 누를 것을 큰 글씨·음성으로 알려 드려요. 글자 읽기는 브라우저 안에서, 사진은 서버로 보내지 않아요.">
 <meta property="og:url" content="https://jjoljjol.github.io/kiosk-lens/">
 <meta property="og:site_name" content="AIorSI">
+<meta property="og:locale" content="ko_KR">
 <meta name="google-adsense-account" content="ca-pub-9123074917105769">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "카메라로 키오스크 화면 읽어 주는 도우미", "url": "https://jjoljjol.github.io/kiosk-lens/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "inLanguage": "ko", "description": "Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.", "author": {"@type": "Organization", "name": "AIorSI"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"카메라로 키오스크 화면 읽어 주는 도우미","alternateName":"키오스크 렌즈","url":"https://jjoljjol.github.io/kiosk-lens/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","inLanguage":"ko","description":"Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.","author":{"@type":"Organization","name":"AIorSI"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"featureList":["브라우저 안 OCR(글자 읽기)로 키오스크 화면 안내","큰 글씨와 음성(TTS) 안내","키오스크 단어 사전 160개","AI 키 없이 오프라인 동작","선택: 내 AI 키(BYOK)로 Vision AI에게 자세히 묻기"]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"사진이 서버로 올라가나요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 사진은 브라우저 메모리에서만 처리하고 저장하지 않아요. 기본 모드는 인터넷 분석 호출이 없어요."}},{"@type":"Question","name":"AI 키가 꼭 필요한가요?","acceptedAnswer":{"@type":"Answer","text":"아니요. 키 없이도 글자 읽기와 안내가 모두 동작해요. AI 키는 더 자세히 묻고 싶을 때만 선택으로 넣으면 돼요."}},{"@type":"Question","name":"카메라를 쓸 수 없을 때는요?","acceptedAnswer":{"@type":"Answer","text":"사진 올리기로 대신할 수 있어요. 휴대폰 앨범이나 기본 카메라로 찍은 사진을 고르면 돼요."}},{"@type":"Question","name":"안내가 틀릴 수도 있나요?","acceptedAnswer":{"@type":"Answer","text":"네, 안내는 연습용·참고용이에요. 실제 결제와 개인정보가 보이는 화면은 찍지 말고, 최종 내용은 키오스크 화면과 직원에게 확인하세요."}}]},{"@type":"HowTo","name":"키오스크 화면을 찍어 사용법 알아보기","totalTime":"PT1M","tool":[{"@type":"HowToTool","name":"카메라가 있는 스마트폰"}],"step":[{"@type":"HowToStep","name":"카메라로 찍기","text":"홈에서 카메라로 찍어서 물어보기를 누르고 키오스크 화면을 네모 안에 맞춰 찍어요."},{"@type":"HowToStep","name":"안내 읽기","text":"지금 화면이 무엇인지, 지금 누를 것과 조심할 것을 큰 글씨와 음성으로 들어요."},{"@type":"HowToStep","name":"다음 단계","text":"다음엔 뭘 눌러요? 버튼으로 다음에 누를 것을 확인해요."}]}]}</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=0.2.0">
 </head>
 <body data-app-title="카메라로 키오스크 화면 읽어 주는 도우미">
-<header class="site-header"><a class="brand" href="./"><span data-brand>AIorSI</span></a></header>
-<main class="wrap">
-<p class="badge">Phase 0 · 스캐폴딩</p>
-<h1>카메라로 키오스크 화면 읽어 주는 도우미</h1>
-<p class="lead">폰 카메라로 키오스크 화면을 찍으면 브라우저 안에서 글자를 읽어(OCR) 버튼의 뜻과 지금 눌러야 할 것을 큰 글씨·음성으로 알려 주는 정적 PWA입니다. AI 키가 없어도 기본으로 동작하고, 내 AI 키를 넣으면 Vision AI가 더 자세히 안내합니다.</p>
-<section class="card" aria-labelledby="about-title">
-<h2 id="about-title">소개</h2>
-<p>이 앱은 <span data-brand>AIorSI</span>가 만드는 정적 웹앱입니다. 서버 없이 브라우저 안에서만 동작하며, 사진과 입력값을 서버로 보내지 않습니다. 기본 모드는 AI 키 없이 오프라인에서도 동작하고, 고급 모드는 사용자가 넣은 AI 키로만 선택한 제공사에 사진을 보냅니다.</p>
-<p><a href="https://jjoljjol.github.io/kiosk-practice/">집에서 미리 연습하기 →</a></p>
-</section>
-<section class="card" aria-labelledby="next-title">
-<h2 id="next-title">준비 중</h2>
-<p>공통 스캐폴딩이 준비되었습니다. 앱 기능은 다음 단계에서 구현됩니다.</p>
-<p><a class="btn" href="https://github.com/jjoljjol/kiosk-lens">저장소 보기</a></p>
-</section>
-<aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-summary"></aside>
+<a class="skip-link" href="#app">본문으로 바로 가기</a>
+<header class="site-header">
+  <a class="brand" href="#/" data-go="home"><span aria-hidden="true">🔎</span> 키오스크 렌즈 <span class="brand-sub" data-brand>AIorSI</span></a>
+  <div class="top-tools">
+    <div class="textsize" role="group" aria-label="글자 크기">
+      <button type="button" data-size="normal">보통</button>
+      <button type="button" data-size="large">크게</button>
+      <button type="button" data-size="xlarge">아주 크게</button>
+    </div>
+    <button type="button" id="contrast-btn" class="tool-btn" aria-pressed="false">고대비</button>
+  </div>
+</header>
+
+<main id="app" class="wrap">
+  <!-- ───────────── 홈 ───────────── -->
+  <section id="view-home" class="view" data-view="home" aria-labelledby="home-title">
+    <p class="notice-banner" role="note">연습용·참고 안내예요. 실제 결제·개인정보(카드번호·주민번호·얼굴)가 보이는 화면은 찍지 마세요. 최종 안내는 키오스크 화면과 직원에게 확인하세요.</p>
+    <h1 id="home-title">키오스크 화면을 찍으면<br>무엇을 눌러야 할지 알려 드려요</h1>
+    <p class="lead">폰 카메라로 키오스크 화면을 찍어 보세요. 글자를 읽어서 버튼의 뜻과 지금 누를 것을 큰 글씨와 음성으로 알려 드려요.</p>
+    <div class="home-actions">
+      <button type="button" id="btn-camera" class="big-btn primary"><span aria-hidden="true">📷</span> 카메라로 찍어서 물어보기</button>
+      <button type="button" id="btn-upload" class="big-btn"><span aria-hidden="true">🖼️</span> 사진 올리기</button>
+      <a class="big-btn" href="#/dictionary"><span aria-hidden="true">📖</span> 키오스크 단어 사전</a>
+      <a class="big-btn" href="#/settings"><span aria-hidden="true">⚙️</span> AI 키 설정(고급)</a>
+    </div>
+    <input type="file" id="home-file-input" accept="image/*" capture="environment" hidden>
+    <p class="practice-link"><a href="https://jjoljjol.github.io/kiosk-practice/">집에서 미리 연습하기 →</a></p>
+    <p class="privacy-line"><span aria-hidden="true">🔒</span> 사진은 서버에 저장하지 않아요. 이 브라우저 안에서만 처리해요. AI 키가 없어도 모든 기능이 동작해요.</p>
+    <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="home-bottom"></aside>
+  </section>
+
+  <!-- ───────────── 촬영 ───────────── -->
+  <section id="view-capture" class="view" data-view="capture" aria-labelledby="capture-title" hidden>
+    <h1 id="capture-title">키오스크 화면을 찍어 주세요</h1>
+    <p id="camera-status" class="camera-status" role="status" aria-live="polite"></p>
+    <div id="camera-wrap" class="camera-wrap" hidden>
+      <div class="camera-stage">
+        <video id="camera-video" playsinline muted autoplay aria-label="카메라 미리 보기"></video>
+        <div class="guide-frame" aria-hidden="true"><span>키오스크 화면을 네모 안에 맞춰 주세요</span></div>
+      </div>
+      <button type="button" id="shutter-btn" class="shutter-btn"><span aria-hidden="true">📷</span> 찍기</button>
+    </div>
+    <div class="upload-wrap">
+      <p class="hint" id="upload-hint">사진을 올리거나 아래 네모에 끌어다 놓아도 돼요. 카메라 권한을 허용하지 않아도 사진 올리기는 됩니다.</p>
+      <label class="big-btn primary" for="capture-file-input"><span aria-hidden="true">🖼️</span> 사진 올리기 (카메라·앨범)</label>
+      <input type="file" id="capture-file-input" accept="image/*" capture="environment" hidden>
+      <div id="drop-zone" class="drop-zone" tabindex="-1">여기에 사진을 끌어다 놓아도 돼요</div>
+      <button type="button" id="retry-camera-btn" class="link-btn">카메라 다시 켜기</button>
+    </div>
+    <div class="row"><button type="button" class="btn ghost" data-go="home">← 홈으로</button></div>
+  </section>
+  <!-- ───────────── 분석 중 ───────────── -->
+  <section id="view-analyzing" class="view" data-view="analyzing" aria-labelledby="analyzing-title" aria-live="polite" hidden>
+    <h1 id="analyzing-title">글자를 읽고 있어요…</h1>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar"><span id="progress-fill"></span></div>
+    <p id="analyze-status" class="analyze-status">잠시만 기다려 주세요.</p>
+    <p id="first-run-note" class="hint" hidden>처음 한 번만 글자 읽기 엔진을 내려받아요. 다음부터는 오프라인에서도 빨리 돼요.</p>
+  </section>
+
+  <!-- ───────────── 결과 ───────────── -->
+  <section id="view-result" class="view" data-view="result" aria-labelledby="result-title" hidden>
+    <h1 id="result-title" class="sr-only">키오스크 안내 결과</h1>
+    <p class="notice-banner small" role="note">연습용·참고 안내예요. 최종 안내는 키오스크 화면과 직원에게 확인하세요.</p>
+    <div class="tts-bar" id="tts-bar">
+      <button type="button" id="tts-toggle" class="btn small">🔊 다시 듣기</button>
+      <button type="button" id="tts-stop" class="btn small ghost">⏹ 읽기 멈춤</button>
+      <label class="check small"><input type="checkbox" id="tts-slow"> 느리게</label>
+      <label class="check small"><input type="checkbox" id="tts-auto"> 자동 읽기</label>
+    </div>
+    <p id="tts-unsupported" class="hint" hidden>이 브라우저는 음성 읽기를 지원하지 않아요. 대신 글씨를 크게 보여 드릴게요.</p>
+
+    <article class="card stage-card" aria-labelledby="h-stage">
+      <h2 id="h-stage"><span class="num">①</span> 지금 이 화면은?</h2>
+      <p id="stage-title" class="stage-title"></p>
+      <p id="stage-guidance" class="stage-guidance"></p>
+      <ol id="no-text-steps" class="no-text-steps" hidden>
+        <li>화면을 가까이·밝게 다시 찍어 보세요.</li>
+        <li>아래 <strong>직접 버튼 이름 입력</strong>에 버튼 글자를 적어 찾아보세요.</li>
+        <li>AI 키를 넣으면 사진을 AI가 읽어요.</li>
+      </ol>
+      <p id="stage-meta" class="hint"></p>
+    </article>
+
+    <article class="card now-card" aria-labelledby="h-now">
+      <h2 id="h-now"><span class="num">②</span> 지금 하실 일 <span class="badge-now">지금 이걸</span></h2>
+      <ul id="now-list" class="now-list"></ul>
+      <div id="now-avoid" class="avoid-list" hidden></div>
+    </article>
+
+    <article class="card" aria-labelledby="h-buttons">
+      <h2 id="h-buttons"><span class="num">③</span> 화면에 보이는 버튼들</h2>
+      <p id="no-buttons" class="hint" hidden>사전에서 찾은 버튼이 없어요. 아래 “직접 버튼 이름 입력”으로 찾아보세요.</p>
+      <ul id="button-list" class="button-list"></ul>
+      <details id="blurry-details" hidden><summary>흐릿하게 읽힌 항목 더 보기</summary><ul id="blurry-list" class="button-list"></ul></details>
+    </article>
+
+    <article class="card warn-card" aria-labelledby="h-warn">
+      <h2 id="h-warn"><span class="num">④</span> 조심하세요</h2>
+      <ul id="warn-list" class="warn-list"></ul>
+    </article>
+
+    <article class="card" aria-labelledby="h-next">
+      <h2 id="h-next"><span class="num">⑤</span> 다음에 할 일</h2>
+      <div id="next-guide" class="next-guide" hidden></div>
+      <div class="next-actions">
+        <button type="button" id="btn-next" class="big-btn primary">다음엔 뭘 눌러요?</button>
+        <button type="button" id="btn-again" class="big-btn">📷 다시 찍기</button>
+        <button type="button" id="btn-dict" class="big-btn">📖 단어 사전에서 찾기</button>
+      </div>
+      <details id="direct-search" class="direct-search">
+        <summary>직접 버튼 이름 입력</summary>
+        <div class="row">
+          <label class="sr-only" for="direct-input">버튼 이름 직접 입력</label>
+          <input id="direct-input" type="text" placeholder="예: 건너뛰기, 초진" autocomplete="off">
+          <button type="button" id="direct-btn" class="btn small">찾기</button>
+        </div>
+        <ul id="direct-results" class="button-list"></ul>
+      </details>
+    </article>
+
+    <article class="card ai-card" aria-labelledby="h-ai">
+      <h2 id="h-ai">🤖 AI에게 자세히 묻기 <span class="chip">고급 · 내 AI 키</span></h2>
+      <p class="hint" id="ai-help">AI 키를 넣으면 사진을 AI가 보고 더 자세히 알려 줘요. 키는 설정 화면에서 넣을 수 있어요.</p>
+      <div class="row">
+        <button type="button" id="btn-ai" class="btn" hidden>🤖 AI에게 자세히 묻기</button>
+        <button type="button" id="btn-ai-cancel" class="btn ghost" hidden>취소</button>
+      </div>
+      <div id="ai-confirm" class="ai-confirm" hidden>
+        <p id="ai-confirm-text"></p>
+        <p class="hint">내 AI 키의 무료 한도 안에서 쓰길 권장해요. 호출 1회당 소액 과금될 수 있어요.</p>
+        <div class="row"><button type="button" id="ai-send" class="btn">보내고 물어보기</button><button type="button" id="ai-cancel-send" class="btn ghost">취소</button></div>
+      </div>
+      <p id="ai-status" class="hint" role="status" aria-live="polite" hidden></p>
+      <div id="ai-result" class="ai-result" hidden></div>
+    </article>
+
+    <p class="privacy-line"><span aria-hidden="true">🔒</span> 찍은 사진은 저장하지 않아요. 이 화면을 벗어나면 바로 지워집니다.</p>
+    <div class="row"><button type="button" class="btn ghost" data-go="home">← 홈으로</button></div>
+  </section>
+
+  <!-- ───────────── 단어 사전 ───────────── -->
+  <section id="view-dictionary" class="view" data-view="dictionary" aria-labelledby="dict-title" hidden>
+    <h1 id="dict-title">📖 키오스크 단어 사전</h1>
+    <p class="lead">키오스크에 자주 나오는 말을 쉬운 말로 풀어 두었어요. 찾는 말을 적거나 카테고리를 눌러 보세요.</p>
+    <label class="sr-only" for="dict-search">단어 검색</label>
+    <input id="dict-search" class="search-input" type="search" placeholder="찾는 말을 적어 보세요 (예: 건너뛰기, 초진)" autocomplete="off">
+    <div id="dict-cats" class="cat-chips" role="group" aria-label="카테고리"></div>
+    <p id="dict-count" class="hint" role="status" aria-live="polite"></p>
+    <ul id="dict-list" class="dict-list"></ul>
+    <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="dictionary-bottom"></aside>
+    <div class="row"><button type="button" class="btn ghost" data-go="home">← 홈으로</button></div>
+  </section>
+
+  <!-- ───────────── 설정 ───────────── -->
+  <section id="view-settings" class="view" data-view="settings" aria-labelledby="set-title" hidden>
+    <h1 id="set-title">⚙️ AI 키 설정 (고급)</h1>
+    <p class="notice-banner small" role="note">AI 키는 이 기기 브라우저에만 저장돼요. <strong>공용 기기에서는 사용 후 키 삭제를 눌러 주세요.</strong> 키를 넣지 않아도 기본 기능은 모두 동작해요.</p>
+    <div class="card">
+      <label for="set-provider">AI 제공사</label>
+      <select id="set-provider">
+        <option value="gemini">Google Gemini</option>
+        <option value="openai">OpenAI</option>
+        <option value="openrouter">OpenRouter</option>
+      </select>
+      <label for="set-key">API 키</label>
+      <input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="여기에 키를 붙여 넣으세요">
+      <p id="key-status" class="hint" role="status" aria-live="polite"></p>
+      <label for="set-model">모델 이름 (바꾸고 싶을 때만)</label>
+      <input id="set-model" type="text" autocomplete="off" spellcheck="false">
+      <p id="model-default" class="hint"></p>
+      <div class="row">
+        <button type="button" id="key-save" class="btn">키 저장</button>
+        <button type="button" id="key-delete" class="btn ghost">키 삭제</button>
+      </div>
+      <p class="hint">키를 넣고 결과 화면에서 <strong>🤖 AI에게 자세히 묻기</strong>를 누를 때만, 축소한 사진 1장이 선택한 제공사로 한 번 전송돼요. 중개 서버는 없어요.</p>
+    </div>
+    <div class="card">
+      <h2>음성·화면 설정</h2>
+      <label class="check"><input type="checkbox" id="set-autoread"> 결과를 자동으로 읽어 줘요</label>
+      <label class="check"><input type="checkbox" id="set-slow"> 천천히 읽어 줘요 (느리게)</label>
+      <label class="check"><input type="checkbox" id="set-contrast"> 고대비 화면 (검정 바탕에 노란 글씨)</label>
+    </div>
+    <div class="row"><button type="button" class="btn ghost" data-go="home">← 홈으로</button></div>
+  </section>
 </main>
 <footer class="site-footer">
-<p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/kiosk-lens">GitHub</a></p>
+  <p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/kiosk-lens">GitHub</a></p>
+  <p class="hint">모든 글자 읽기와 안내는 브라우저 안에서 이루어져요. 사진은 서버에 저장하지 않아요.</p>
 </footer>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
 <script type="module" src="./app.js"></script>
