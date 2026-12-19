@@ -2,7 +2,7 @@
 // L1 (default) makes no analysis network calls. Photos stay in memory only and are released on leave.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, maskKey, spokenSummary,
-  PROVIDERS, DEFAULT_MODELS,
+  PROVIDERS, DEFAULT_MODELS, ttsUiState,
 } from './app-core.js';
 import { askVision } from './vision.js';
 import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js';
@@ -39,6 +39,7 @@ const state = {
 };
 
 const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+const TTS_UI = ttsUiState(ttsSupported);
 
 const $ = (id) => document.getElementById(id);
 
@@ -90,6 +91,7 @@ function el(tag, className, text) {
 }
 
 function speakButton(text) {
+  if (!TTS_UI.speakButtons) return null; // no speech support: do not show confusing sound buttons
   const btn = el('button', 'icon-btn', '🔊');
   btn.type = 'button';
   btn.setAttribute('aria-label', '이 내용 읽어 주기');
@@ -144,6 +146,12 @@ function applyDisplaySettings() {
   if (setAuto) setAuto.checked = state.settings.autoRead;
   const setContrast = $('set-contrast');
   if (setContrast) setContrast.checked = state.settings.contrast;
+  for (const id of ['tts-slow', 'tts-auto', 'set-slow', 'set-autoread']) {
+    const node = $(id);
+    if (node) node.disabled = TTS_UI.settingsDisabled;
+  }
+  const ttsNote = $('tts-set-note');
+  if (ttsNote) ttsNote.hidden = !TTS_UI.hintVisible;
 }
 
 // ---------- data (same-origin static JSON only) ----------

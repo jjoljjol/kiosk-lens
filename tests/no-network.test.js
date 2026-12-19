@@ -122,7 +122,7 @@ test('PWA: manifest is installable-shaped and sw.js caches shell, dictionary and
   const sw = read('sw.js');
   assert.match(sw, /aiorsi-kiosk-lens-v\d+\.\d+\.\d+/);
   for (const asset of [
-    './index.html', './styles.css?v=0.2.0', './app.js', './app-part2.js', './app-part3.js', './app-core.js', './vision.js', './ocr.js',
+    './index.html', './styles.css?v=0.2.1', './app.js', './app-part2.js', './app-part3.js', './app-core.js', './vision.js', './ocr.js',
     './data/kiosk-dictionary.json', './data/kiosk-dictionary-extra.json', './data/stage-rules.json',
     './vendor/ocr/tesseract.esm.min.js', './vendor/ocr/worker.min.js',
     './vendor/ocr/tesseract-core-simd-lstm.wasm.js', './vendor/ocr/kor.traineddata.gz', './vendor/ocr/eng.traineddata.gz',

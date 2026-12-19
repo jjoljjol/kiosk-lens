@@ -18,7 +18,7 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./styles.css?v=0.2.0">
+<link rel="stylesheet" href="./styles.css?v=0.2.1">
 </head>
 <body data-app-title="카메라로 키오스크 화면 읽어 주는 도우미">
 <a class="skip-link" href="#app">본문으로 바로 가기</a>
@@ -96,6 +96,7 @@
       <h2 id="h-stage"><span class="num">①</span> 지금 이 화면은?</h2>
       <p id="stage-title" class="stage-title"></p>
       <p id="stage-guidance" class="stage-guidance"></p>
+      <p id="cart-summary" class="cart-summary" hidden></p>
       <ol id="no-text-steps" class="no-text-steps" hidden>
         <li>화면을 가까이·밝게 다시 찍어 보세요.</li>
         <li>아래 <strong>직접 버튼 이름 입력</strong>에 버튼 글자를 적어 찾아보세요.</li>
@@ -199,6 +200,7 @@
     </div>
     <div class="card">
       <h2>음성·화면 설정</h2>
+      <p id="tts-set-note" class="hint" hidden>이 브라우저는 음성 읽기를 지원하지 않아요. 대신 글씨를 크게 보여 드릴게요.</p>
       <label class="check"><input type="checkbox" id="set-autoread"> 결과를 자동으로 읽어 줘요</label>
       <label class="check"><input type="checkbox" id="set-slow"> 천천히 읽어 줘요 (느리게)</label>
       <label class="check"><input type="checkbox" id="set-contrast"> 고대비 화면 (검정 바탕에 노란 글씨)</label>

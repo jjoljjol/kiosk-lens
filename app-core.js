@@ -122,17 +122,217 @@ function round(n) {
   return Math.round(n * 1000) / 1000;
 }
 
+// ---------- match safety / priority constants ----------
+
+export const PRIMARY_SCORE = 0.78;
+export const PRIMARY_CONF = 0.6;
+export const CORE_PRIMARY_SCORE = 0.75;
+export const CORE_PRIMARY_CONF = 0.45;
+export const RISK_MIN_SCORE = 0.82;
+export const RISK_MIN_CONF = 0.75;
+
+// Core action buttons that must always surface as explanation cards when read.
+export const CORE_ACTION_ORDER = Object.freeze(['order-button', 'cart', 'cancel']);
+const CORE_KEYS = {
+  'order-button': ['주문하기', '결제하기'],
+  cart: ['장바구니', '주문 확인', '주문내역', '주문 목록'],
+  cancel: ['취소'],
+};
+// Menu modifiers that belong to the dish name on the same line (e.g. "햄버거 세트").
+const COMPOUND_MODIFIER_IDS = new Set(['set', 'single']);
+// Dangerous / easily-misleading items: exact whole-word (or numeric-boundary) match only.
+const RISK_KEY_RE = /(품절|매진|sold\s*out|0\s*원|결제\s*취소|승인\s*취소|거래\s*취소|주문\s*취소|카드\s*등록|자동\s*결제|회원\s*가입|환불|반환|초기화)/;
+
+function toHalfWidth(value) {
+  return String(value == null ? '' : value).normalize('NFC')
+    .replace(/[\uFF01-\uFF5E]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+}
+
+/** True for items whose wrong match would mislead the user (avoid items, 0원, 결제 취소 ...). */
+export function isRiskItem(item) {
+  if (!item) return false;
+  if (item.action === 'avoid') return true;
+  if (item.id === 'zero-pay' || item.action === 'avoid') return true;
+  const keys = [item.label, ...(Array.isArray(item.aliases) ? item.aliases : [])];
+  return keys.some((k) => RISK_KEY_RE.test(toHalfWidth(k)));
+}
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Numeric boundary: "0원" must NOT match the tail of "12,400원" / "4,000원".
+function findNumericBoundary(rawText, key) {
+  const k = toHalfWidth(key).toLowerCase().replace(/[\s,]/g, '');
+  if (!k) return null;
+  const hay = toHalfWidth(rawText).toLowerCase().replace(/[\s,]/g, '');
+  const re = new RegExp(`(?<![0-9.])${escapeRegExp(k)}(?![0-9])`);
+  const m = re.exec(hay);
+  if (!m) return null;
+  return { index: m.index, key: k };
+}
+
+// Whole-token boundary on normalized text ("품절" matches "품절" but not "품절임박" or a fuzzy neighbour).
+function findWordBoundary(normText, nk) {
+  if (!nk) return null;
+  const re = new RegExp(`(?:^|\\s)(${escapeRegExp(nk)})(?=\\s|$)`);
+  const m = re.exec(normText);
+  if (!m) return null;
+  const start = m.index + (m[0].length - m[1].length);
+  return { start, end: start + m[1].length };
+}
+
+function flexibleFind(normText, nk) {
+  const chars = Array.from(nk.replace(/\s+/g, ''));
+  if (!chars.length) return null;
+  const re = new RegExp(chars.map(escapeRegExp).join('\\s*'));
+  const m = re.exec(normText);
+  if (!m) return null;
+  return { start: m.index, end: m.index + m[0].length };
+}
+
+function tokenSpan(normText, start, end) {
+  let a = start;
+  while (a > 0 && normText[a - 1] !== ' ') a -= 1;
+  let b = end;
+  while (b < normText.length && normText[b] !== ' ') b += 1;
+  return [a, b].every((i) => i >= 0) ? [a, b] : null;
+}
+
+// Skip bare generic words that are part of a risk phrase or another label.
+function isBlockedGenericKey(itemId, nk, normText, span) {
+  if (!span) return false;
+  const tokens = normText.split(' ');
+  let pos = 0;
+  let idx = -1;
+  for (let i = 0; i < tokens.length; i += 1) {
+    if (span[0] >= pos && span[0] <= pos + tokens[i].length) { idx = i; break; }
+    pos += tokens[i].length + 1;
+  }
+  if (idx < 0) return false;
+  if (itemId === 'cancel' && nk === '취소') {
+    const prev = tokens[idx - 1] || '';
+    if (['주문', '결제', '승인', '거래', '예약'].includes(prev)) return true;
+  }
+  if (itemId === 'order-button' && nk === '결제') {
+    const prev = tokens[idx - 1] || '';
+    const next = tokens[idx + 1] || '';
+    if (['취소', '수단', '방법', '금액', '오류', '실패', '내역'].includes(next)) return true;
+    if (['0원', 'o원', '무료'].includes(prev)) return true;
+  }
+  return false;
+}
+
+// Confidence for strict (risk) matches: if tokenConf is supplied, the key must align with it.
+function strictConfidenceFor(key, tokenConf) {
+  if (!tokenConf.length) return 0.85;
+  const keySquashed = key.replace(/\s+/g, '');
+  let sum = 0;
+  let n = 0;
+  for (const tk of tokenConf) {
+    const t = (tk.t || '').replace(/\s+/g, '');
+    if (!t) continue;
+    if (keySquashed.includes(t) || t.includes(keySquashed)) { sum += tk.c; n += 1; }
+  }
+  return n ? sum / n : null;
+}
+
+// Merge adjacent "<menu> <set>" matches (e.g. "햄버거 세트") into one card.
+function mergeCompoundResults(results, normText, items) {
+  if (results.length < 2) return results;
+  const mods = results.filter((r) => COMPOUND_MODIFIER_IDS.has(r.id) && Array.isArray(r.span));
+  if (!mods.length) return results;
+  const byId = new Map((items || []).map((it) => [it.id, it]));
+  // Token positions on the normalized text.
+  const tokenList = [];
+  let cursor = 0;
+  for (const tok of normText.split(' ')) {
+    tokenList.push({ text: tok, start: cursor, end: cursor + tok.length });
+    cursor += tok.length + 1;
+  }
+  const tokenAt = (index) => {
+    let pos = 0;
+    for (let i = 0; i < tokenList.length; i += 1) {
+      if (index >= tokenList[i].start && index <= tokenList[i].end) return i;
+      pos = tokenList[i].end + 1;
+    }
+    return -1;
+  };
+  const itemMatchesToken = (item, token) => {
+    if (!item || !token) return false;
+    const keys = [item.label, ...(item.aliases || [])].map(normalizeOcr).filter(Boolean);
+    return keys.some((k) => {
+      const kf = k.replace(/\s+/g, '');
+      return kf && (token === kf || token.includes(kf));
+    });
+  };
+  const removed = new Set();
+  for (const mod of mods) {
+    if (removed.has(mod)) continue;
+    const mi = tokenAt(mod.span[0]);
+    if (mi < 0) continue;
+    const neighbours = [tokenList[mi - 1], tokenList[mi + 1]].filter(Boolean);
+    for (const nb of neighbours) {
+      const food = results.find((r) => r !== mod && !removed.has(r) && r.category === 'menu'
+        && r.action !== 'avoid' && !COMPOUND_MODIFIER_IDS.has(r.id) && !r.mergedWith
+        && itemMatchesToken(byId.get(r.id), nb.text));
+      if (!food) continue;
+      const start = Math.min(mod.span[0], nb.start);
+      const end = Math.max(mod.span[1], nb.end);
+      food.span = [start, end];
+      food.matched = normText.slice(start, end).trim();
+      food.score = round(Math.min(1, Math.max(food.score, mod.score) + 0.02));
+      food.mergedWith = [mod.id];
+      removed.add(mod);
+      break;
+    }
+  }
+  return results.filter((r) => !removed.has(r));
+}
+
+// Attach a price when a line clearly pairs one price with matched names.
+function attachPrices(results, rawText) {
+  if (!rawText) return results;
+  const lines = String(rawText).split(/\r?\n/);
+  for (const line of lines) {
+    const prices = [...line.matchAll(/(\d{1,3}(?:[,. ]\d{3})+|\d+)\s*원/g)];
+    if (!prices.length) continue;
+    const lineNorm = normalizeOcr(line).replace(/\s+/g, '');
+    if (!lineNorm) continue;
+    if (prices.length === 1) {
+      const hits = results.filter((r) => r.category === 'menu' && r.matched && lineNorm.includes(normalizeOcr(r.matched).replace(/\s+/g, '')));
+      if (hits.length === 1) hits[0].price = prices[0][0].replace(/\s+/g, '');
+      continue;
+    }
+    let last = 0;
+    const segments = [];
+    for (const pm of prices) {
+      segments.push(line.slice(last, pm.index));
+      last = pm.index + pm[0].length;
+    }
+    for (let i = 0; i < prices.length; i += 1) {
+      const segNorm = normalizeOcr(segments[i]).replace(/\s+/g, '');
+      if (!segNorm) continue;
+      const hits = results.filter((r) => r.category === 'menu' && r.matched && !r.price && segNorm.includes(normalizeOcr(r.matched).replace(/\s+/g, '')));
+      if (hits.length === 1) hits[0].price = prices[i][0].replace(/\s+/g, '');
+    }
+  }
+  return results;
+}
+
 /**
  * Match normalized OCR text against the dictionary.
  * text: raw or normalized OCR text. tokens: optional [{text, confidence(0..100)}] from Tesseract.
  * Low-confidence tokens pull the score down (confidence weighting).
- * Returns [{id, label, category, score, matched, confidence, stageHints, action}] sorted by score.
+ * Risk items (품절, 0원 결제, 결제 취소 ...) require an exact whole-word/numeric-boundary match.
+ * Returns [{id, label, category, score, matched, confidence, stageHints, action, core, span, price?}] sorted by score.
  */
 export function matchDictionary(text, dict, options = {}) {
   const items = Array.isArray(dict) ? dict : (dict && dict.items) || [];
   const topN = options.topN || 12;
   const minScore = options.minScore == null ? 0.6 : options.minScore;
-  const normText = normalizeOcr(text);
+  const rawText = String(text == null ? '' : text);
+  const normText = normalizeOcr(rawText);
   if (!normText) return [];
   const flatText = normText.replace(/\s+/g, '');
 
@@ -167,55 +367,175 @@ export function matchDictionary(text, dict, options = {}) {
 
   const results = [];
   for (const item of items) {
+    const risk = isRiskItem(item);
+    const coreKeys = (CORE_KEYS[item.id] || []).map(normalizeOcr);
     const keys = [item.label, ...(item.aliases || [])];
-    let best = 0;
-    let matched = '';
-    let matchedConf = 0.85;
+    let best = null;
     for (const key of keys) {
       const nk = normalizeOcr(key);
       if (!nk) continue;
       const nkFlat = nk.replace(/\s+/g, '');
+      const hasDigit = /[0-9]/.test(key);
       let score = 0;
-      if (normText.includes(nk) || flatText.includes(nkFlat)) {
-        // exact substring (spaces ignored): longer keys are stronger evidence
-        score = 0.75 + 0.25 * Math.min(1, nkFlat.length / 6);
-      } else if (nkFlat.length >= 2) {
+      let matched = '';
+      let span = null;
+      let conf = 0.85;
+      let core = false;
+
+      if (risk) {
+        // Exact whole-key match only (whole token / numeric boundary); never fuzzy.
+        let boundary = null;
+        if (hasDigit) {
+          boundary = findNumericBoundary(rawText, key);
+          if (boundary) { matched = String(key).trim(); span = null; }
+        } else {
+          boundary = findWordBoundary(normText, nk);
+          if (boundary) { matched = normText.slice(boundary.start, boundary.end); span = [boundary.start, boundary.end]; }
+        }
+        if (!boundary) continue;
+        if (isBlockedGenericKey(item.id, nk, normText, span)) continue;
+        const strictConf = strictConfidenceFor(nk, tokenConf);
+        if (strictConf == null || strictConf < RISK_MIN_CONF) continue;
+        score = 0.88 + 0.12 * Math.min(1, nkFlat.length / 4);
+        conf = strictConf;
+        const weighted = score * (0.55 + 0.45 * conf);
+        if (weighted < RISK_MIN_SCORE) continue;
+        if (!best || weighted > best.weighted) best = { weighted, matched, confidence: conf, span, core: false };
+        continue;
+      }
+
+      // --- normal items ---
+      core = coreKeys.some((ck) => ck && (nk === ck || nk.includes(ck)));
+      const directIdx = normText.indexOf(nk);
+      if (directIdx >= 0 || flatText.includes(nkFlat)) {
+        if (directIdx >= 0) {
+          span = tokenSpan(normText, directIdx, directIdx + nk.length);
+          matched = span ? normText.slice(span[0], span[1]) : key;
+        } else {
+          const hit = flexibleFind(normText, nk);
+          span = hit ? [hit.start, hit.end] : null;
+          matched = String(key).trim();
+        }
+        if (core) {
+          score = 0.9 + 0.1 * Math.min(1, nkFlat.length / 4);
+        } else {
+          // exact substring (spaces ignored): longer keys are stronger evidence
+          score = 0.75 + 0.25 * Math.min(1, nkFlat.length / 6);
+        }
+      } else if (nkFlat.length >= 3 || (core && nkFlat.length >= 3)) {
         let sim = 0;
+        let bestWin = '';
         const nkSq = nk.replace(/\s+/g, '');
         for (const w of windows) {
           const wSq = w.replace(/\s+/g, '');
           if (!wSq) continue;
           // ignore very long windows against short keys
           if (wSq.length > nkSq.length * 2 + 2) continue;
-          sim = Math.max(sim, jamoSimilarity(wSq, nkSq));
+          const s = jamoSimilarity(wSq, nkSq);
+          if (s > sim) { sim = s; bestWin = w; }
         }
-        if (sim >= 0.8) score = sim * 0.85;
-      }
-      if (score > 0) {
-        const conf = confidenceFor(nk);
-        const weighted = score * (0.55 + 0.45 * conf);
-        if (weighted > best) {
-          best = weighted;
-          matched = key;
-          matchedConf = conf;
+        if (sim >= 0.8) {
+          matched = bestWin;
+          if (core && nkFlat.length >= 3) {
+            // Core buttons get a stronger weight so OCR near-misses (결재하기) still surface.
+            score = Math.min(1, 0.8 + 0.2 * sim);
+          } else {
+            score = sim * 0.85;
+          }
         }
       }
+      if (!score) continue;
+      if (isBlockedGenericKey(item.id, nk, normText, span)) continue;
+      conf = confidenceFor(nk);
+      const weighted = score * (0.55 + 0.45 * conf);
+      if (!best || weighted > best.weighted) best = { weighted, matched: matched || key, confidence: conf, span, core };
     }
-    if (best >= minScore) {
-      results.push({
+    if (best && best.weighted >= minScore) {
+      const entry = {
         id: item.id,
         label: item.label,
         category: item.category,
-        score: round(best),
-        matched,
-        confidence: round(matchedConf),
+        score: round(best.weighted),
+        matched: best.matched,
+        confidence: round(best.confidence),
         stageHints: item.stageHints || [],
         action: item.action,
-      });
+        core: Boolean(best.core),
+      };
+      if (Array.isArray(best.span)) entry.span = best.span;
+      results.push(entry);
     }
   }
-  results.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  return results.slice(0, topN);
+  const merged = mergeCompoundResults(results, normText, items);
+  attachPrices(merged, rawText);
+  merged.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return merged.slice(0, topN);
+}
+
+/**
+ * Pick the explanation cards shown as primary ("화면에 보이는 버튼들").
+ * Core action buttons (주문하기/결제하기, 장바구니, 취소) are listed first.
+ */
+export function selectPrimaryMatches(matches, options = {}) {
+  const list = Array.isArray(matches) ? matches.filter(Boolean) : [];
+  const minScore = options.primaryScore == null ? PRIMARY_SCORE : options.primaryScore;
+  const minConf = options.primaryConf == null ? PRIMARY_CONF : options.primaryConf;
+  const selected = list.filter((m) => {
+    if (m.core) return m.score >= CORE_PRIMARY_SCORE && m.confidence >= CORE_PRIMARY_CONF;
+    return m.score >= minScore && (m.score >= 0.9 || m.confidence >= minConf);
+  });
+  const rank = (m) => {
+    const i = CORE_ACTION_ORDER.indexOf(m.id);
+    return i < 0 ? CORE_ACTION_ORDER.length : i;
+  };
+  return selected.slice().sort((a, b) => rank(a) - rank(b) || b.score - a.score || a.id.localeCompare(b.id));
+}
+
+/**
+ * Read the cart count/amount from OCR text (e.g. "장바구니 2개 12,400원").
+ * Returns {count, amount, text} or null.
+ */
+export function extractCartInfo(text) {
+  const raw = String(text == null ? '' : text);
+  if (!raw) return null;
+  const lines = raw.split(/\r?\n/);
+  const cartRe = /장바구니|주문\s*확인|주문내역|주문\s*목록/;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    const cm = cartRe.exec(line);
+    if (!cm) continue;
+    // Look at the cart line and the next line for count / amount.
+    const windowLines = [line, lines[i + 1] || ''];
+    let count = null;
+    let amount = '';
+    for (const part of windowLines) {
+      if (count == null) {
+        const c = /(?:^|[^\d])(\d{1,3})\s*개/.exec(part);
+        if (c) count = Number(c[1]);
+      }
+      if (!amount) {
+        const a = /(\d{1,3}(?:[,. ]\d{3})+|\d+)\s*원/.exec(part);
+        if (a) amount = a[0].replace(/\s+/g, '');
+      }
+    }
+    if (count == null && !amount) count = 0;
+    const bits = [];
+    if (count != null && count > 0) bits.push(`${count}개`);
+    if (amount) bits.push(amount);
+    return { count, amount, text: bits.join(' · ') };
+  }
+  return null;
+}
+
+/** TTS control visibility for browsers without speechSynthesis. */
+export function ttsUiState(ttsSupported) {
+  const on = ttsSupported === true;
+  return Object.freeze({
+    barHidden: !on,
+    hintVisible: !on,
+    speakButtons: on,
+    settingsDisabled: !on,
+  });
 }
 
 // ---------- stage detection ----------
@@ -233,6 +553,8 @@ export function fallbackStage(rules) {
  * Rule-based screen stage classification from dictionary matches.
  * matches: output of matchDictionary. rules: array or {stages} from stage-rules.json.
  * Returns {stageId, title, guidance, pressNow, avoid, next, confidence, score, matchedIds}.
+ * When cart + payment signals are visible, the cart/payment confirmation stage wins over
+ * earlier menu-selection stages. "high" confidence needs a clear margin over competing stages.
  */
 export function detectStage(matches, rules) {
   const stages = Array.isArray(rules) ? rules : (rules && rules.stages) || [];
@@ -252,24 +574,50 @@ export function detectStage(matches, rules) {
   if (!list.length) return make(fallback, 'low', 0, []);
 
   const norm = (s) => normalizeOcr(s).replace(/\s+/g, '');
-  let best = null;
+  const scored = [];
   for (const rule of stages) {
     if (rule.fallback || rule.id === 'unknown') continue;
     const kws = (rule.keywords || []).map(norm).filter(Boolean);
     let score = 0;
+    let anchors = 0;
     for (const m of list) {
       let s = 0;
-      if (Array.isArray(m.stageHints) && m.stageHints.includes(rule.id)) s += 1.0;
+      if (Array.isArray(m.stageHints) && m.stageHints.includes(rule.id)) { s += 1.0; anchors += 1; }
       const mm = norm(m.matched || '');
       if (mm && kws.length && kws.some((k) => mm.includes(k) || k.includes(mm))) s += 0.4;
       score += s * m.score;
     }
-    if (score > 0 && (!best || score > best.score + 1e-9)) best = { rule, score };
+    if (score > 0) scored.push({ rule, score, anchors });
   }
-  if (!best || best.score < STAGE_MIN_SCORE) {
-    return make(fallback, 'low', best ? best.score : 0, list.map((m) => m.id));
+  scored.sort((a, b) => b.score - a.score || (Number(a.rule.order) || 50) - (Number(b.rule.order) || 50));
+  if (!scored.length || scored[0].score < STAGE_MIN_SCORE) {
+    return make(fallback, 'low', scored.length ? scored[0].score : 0, list.map((m) => m.id));
   }
-  const confidence = best.score >= 2.5 ? 'high' : best.score >= 1.4 ? 'medium' : 'low';
+
+  const orderOf = (rule) => Number(rule.order) || 50;
+  const cartSeen = list.some((m) => m.id === 'cart' && m.score >= 0.75
+    && /(장바구니|주문확인|주문내역|주문목록)/.test(norm(m.matched || '')));
+  const payCtaSeen = list.some((m) => m.id === 'order-button' && m.score >= 0.75
+    && /(주문하기|결제하기)/.test(norm(m.matched || '')));
+  const totalSeen = list.some((m) => m.id === 'order-total' && m.score >= 0.75);
+
+  let best = scored[0];
+  const cartRule = stages.find((s) => s.id === 'cart_confirm');
+  const early = best.rule.id !== 'cart_confirm' && cartRule && orderOf(best.rule) < orderOf(cartRule);
+  if (early && ((cartSeen && payCtaSeen) || (cartSeen && totalSeen))) {
+    const cartScored = scored.find((x) => x.rule.id === 'cart_confirm');
+    const cartScore = Math.max(cartScored ? cartScored.score : 0, best.score);
+    best = { rule: cartRule, score: cartScore, anchors: cartScored ? cartScored.anchors : 0, overridden: true };
+  }
+
+  const runnerUp = scored.find((x) => x.rule.id !== best.rule.id);
+  const runnerUpScore = runnerUp ? runnerUp.score : 0;
+  const margin = runnerUpScore > 0 ? best.score / runnerUpScore : Infinity;
+  const strongAnchor = best.anchors >= 1;
+  let confidence;
+  if (best.score >= 2.5 && margin >= 1.25 && strongAnchor) confidence = 'high';
+  else if (best.score >= 1.4 && margin >= 1.02) confidence = 'medium';
+  else confidence = 'low';
   return make(best.rule, confidence, best.score, list.map((m) => m.id));
 }
 

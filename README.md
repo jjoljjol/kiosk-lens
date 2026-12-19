@@ -4,7 +4,7 @@
 
 - 라이브: https://jjoljjol.github.io/kiosk-lens/
 - 집에서 미리 연습하기(짝꿍 앱): https://jjoljjol.github.io/kiosk-practice/
-- 브랜드: AIorSI · 버전 0.2.0 (MVP · Phase 1.5)
+- 브랜드: AIorSI · 버전 0.2.1 (MVP · Phase 1.5)
 - 서버 없음 · 정적 GitHub Pages · 빌드 없음
 
 ## 두 단계 분석 구조
