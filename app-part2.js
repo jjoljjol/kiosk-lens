@@ -2,14 +2,14 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-} from './app-core.js?v=0.2.3';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.3';
+} from './app-core.js?v=0.2.4';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.4';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js?v=0.2.3';
+} from './app.js?v=0.2.4';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -23,39 +23,8 @@ function loadImageElement(file) {
   });
 }
 
-// Scale down to maxSide and stretch contrast on luminance (2%..98% auto levels) for better OCR.
-async function enhanceCanvas(source, maxSide) {
-  const sw = source.width || source.videoWidth || 1;
-  const sh = source.height || source.videoHeight || 1;
-  const { width, height } = fitSize(sw, sh, maxSide);
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(source, 0, 0, width, height);
-  try {
-    const img = ctx.getImageData(0, 0, width, height);
-    const d = img.data;
-    const hist = new Uint32Array(256);
-    for (let i = 0; i < d.length; i += 4) hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])] += 1;
-    const total = width * height;
-    let lo = 0;
-    let hi = 255;
-    let acc = 0;
-    for (let v = 0; v < 256; v += 1) { acc += hist[v]; if (acc > total * 0.02) { lo = v; break; } }
-    acc = 0;
-    for (let v = 255; v >= 0; v -= 1) { acc += hist[v]; if (acc > total * 0.02) { hi = v; break; } }
-    const span = Math.max(1, hi - lo);
-    const lut = new Uint8Array(256);
-    for (let v = 0; v < 256; v += 1) lut[v] = Math.max(0, Math.min(255, Math.round(((v - lo) / span) * 255)));
-    for (let i = 0; i < d.length; i += 4) {
-      const y = lut[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])];
-      d[i] = y; d[i + 1] = y; d[i + 2] = y;
-    }
-    ctx.putImageData(img, 0, 0);
-  } catch { /* keep the plain scaled image if pixel access fails */ }
-  return canvas;
-}
+// The photo is kept as a scaled COLOR image in memory. OCR preprocessing (contrast stretch,
+// darkest-channel gray for colored text/buttons, inverted colored-button pass) lives in ocr.js.
 
 async function canvasToJpeg(canvas, quality, cleanup) {
   const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('encode-failed'))), 'image/jpeg', quality));
@@ -63,19 +32,12 @@ async function canvasToJpeg(canvas, quality, cleanup) {
   return blob;
 }
 
-async function processBitmap(bitmap, maxSide, quality, enhance) {
-  let canvas;
-  if (enhance) {
-    canvas = await enhanceCanvas(bitmap, maxSide);
-  } else {
-    const { width, height } = fitSize(bitmap.width || 1, bitmap.height || 1, maxSide);
-    canvas = document.createElement('canvas');
-    canvas.width = width;
-    canvas.height = height;
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
-  }
-  const width = canvas.width;
-  const height = canvas.height;
+async function processBitmap(bitmap, maxSide, quality) {
+  const { width, height } = fitSize(bitmap.width || 1, bitmap.height || 1, maxSide);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
   const blob = await canvasToJpeg(canvas, quality, false);
   canvas.width = 0;
   canvas.height = 0;
@@ -92,7 +54,7 @@ async function fileToProcessed(file) {
     source = await loadImageElement(file);
   }
   try {
-    return await processBitmap(source, CAPTURE_MAX_SIDE, 0.9, true);
+    return await processBitmap(source, CAPTURE_MAX_SIDE, 0.9);
   } finally {
     if (source && typeof source.close === 'function') source.close();
   }
@@ -100,7 +62,7 @@ async function fileToProcessed(file) {
 
 /** Compress a bitmap for the optional AI request: long side 1024px JPEG q=0.8. */
 async function compressToJpeg(bitmap, maxSide = VISION_MAX_SIDE, q = VISION_QUALITY) {
-  return processBitmap(bitmap, maxSide, q, false);
+  return processBitmap(bitmap, maxSide, q);
 }
 
 // ---------- analyzing ----------
@@ -183,7 +145,7 @@ async function takePhoto() {
   if (!video || !video.videoWidth) return;
   try {
     setCameraStatus('');
-    const shot = await processBitmap(video, CAPTURE_MAX_SIDE, 0.9, true);
+    const shot = await processBitmap(video, CAPTURE_MAX_SIDE, 0.9);
     stopCamera();
     await analyzePhoto(shot);
   } catch {
@@ -436,5 +398,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.3';
-export { compressToJpeg, loadImageElement, enhanceCanvas, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.4';
+export { compressToJpeg, loadImageElement, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };
