@@ -28,7 +28,8 @@ L2 제공사(어댑터 3종, `vision.js`):
 2. **촬영(`#/capture`)** — 후면 카메라(`getUserMedia`, `facingMode: environment`) 실시간 미리보기 + 가이드 프레임 + 찍기 버튼. 권한 거부·미지원·카메라 없음이면 사진 올리기로 자연 폴백 안내. `<input type="file" accept="image/*" capture="environment">` + 드래그&드롭. 촬영·업로드 즉시 캔버스로 긴 변 최대 1600px 색상 그대로 축소(메모리 전용)하고, OCR 전처리·다중 패스는 `ocr.js`가 맡습니다. 광고 0.
 3. **분석 중** — 진행률 막대, 첫 1회만 엔진을 내려받는다는 안내. 광고 0.
 4. **결과(`#/result`)** — ① 지금 이 화면은? ② 지금 하실 일(가장 큰 카드 + 노란/검정 `지금 이걸` 배지 + 누르지 마세요) ③ 화면에 보이는 버튼들(읽힌 글자 → 쉬운 뜻 → 누르면 일어나는 일 → 팁, 흐릿한 항목은 접힘) ④ 조심하세요 ⑤ `다음엔 뭘 눌러요?` / `다시 찍기` / `단어 사전에서 찾기` / `직접 버튼 이름 입력` 폴백 + 선택적 AI 카드. 글자를 못 읽으면 3갈래 폴백 안내. 사진 미보관. 광고 0.
-5. **단어 사전(`#/dictionary`, `dictionary.html` 리디렉트)** — 카테고리 7종 칩 + 검색 + 항목별 뜻·효과·팁·🔊. 하단에 숨긴 광고 자리 1개. **설정(`#/settings`, `settings.html` 리디렉트)** — 제공사 선택, API 키(마스킹 표시 · 저장 · 삭제), 모델 이름, 음성·화면 설정. 공용 기기 안내.
+5. **단어 사전(`#/dictionary`, `dictionary.html` 리디렉트)** — 카테고리 7종 칩 + 검색 + 항목별 뜻·효과·팁·🔊. 하단에 숨김 광고 자리 1개.
+6. **설정(`#/settings`, `settings.html` 리디렉트)** — 제공사 선택, API 키(마스킹 표시 · 저장 · 삭제), 모델 이름, 음성·화면 설정. 공용 기기 안내.
 
 ## 데이터
 
@@ -44,7 +45,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 |---|---|
 | `app-core.js` | `normalizeOcr`(0↔O, 1/l/I, rn↔m, 전각, 자모 합성), `matchDictionary`(부분 문자열 + 자모 편집거리 + OCR 단어 신뢰도 가중, 상위 N), `detectStage`/`nextStage`/`fallbackStage`, `buildVisionPrompt`, `buildVisionRequest`(3개 제공사), `extractVisionText`, `parseVisionResponse`, `dictValidate`, `stageValidate`, `fitSize`, `maskKey`, `spokenSummary` |
 | `vision.js` | BYOK 어댑터 `askVision({ provider, apiKey, model, imageBase64, mime, fetchImpl, signal, timeoutMs })` — fetch 주입식, 15초 타임아웃, 취소, JSON 실패 1회 재시도 |
-| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 전처리(`buildOcrCanvas`: 휘도 + 2~98% 대비 스트레치, 유채색 픽셀은 최소 채널 `min(R,G,B)` + 반전 패스, 버튼 영역 크롭·빨간 테두리/배지/금액 크롭), 다중 패스 OCR(PSM SINGLE_BLOCK → 필요 시 AUTO 레이아웃 패스 → 버튼 영역 SINGLE_LINE, bbox 중복 제거 병합), 결과 단어·신뢰도 평탄화 |
+| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 전처리(`buildOcrCanvas`: 휘도 + 2~98% 대비 스트레치, 유채색 픽셀은 최소 채널 `min(R,G,B)` + 반전 패스), 다중 패스 OCR(PSM SINGLE_BLOCK → 필요 시 AUTO 레이아웃 패스, bbox 중복 제거 병합), 결과 단어·신뢰도 평탄화 |
 | `app.js` | 상태·라우팅·카메라·TTS·설정 적용·데이터 로드(시작점, `app-part3.js`를 불러 시작) |
 | `app-part2.js` | 캔버스 축소(색상 유지), OCR 분석 흐름, 결과 카드 렌더링, 직접 검색. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
 | `app-part3.js` | BYOK AI 전송·결과 카드, 단어 사전 화면, 설정 화면, 이벤트 연결, 시작(`startApp`) |
