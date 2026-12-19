@@ -6,6 +6,7 @@ import { PROVIDERS, buildVisionRequest, extractVisionText, parseVisionResponse }
 
 export const VISION_TIMEOUT_MS = 15000;
 // One request, plus at most one retry when the answer is malformed or the server fails.
+// Max 2 sends total — the settings hint and privacy policy say "최대 2회(실패 시 1회 재시도)".
 export const VISION_MAX_ATTEMPTS = 2;
 
 /**
