@@ -1,4 +1,4 @@
-// Regression tests for v0.2.8 (live 6-image pack still 2/6 after v0.2.7).
+// Regression tests for v0.2.9 (live 6-image pack still 2/6 after v0.2.7).
 // Root causes fixed: red digit glyphs classified as 품절 badges, badge-row missing for
 // base-region badges, neutral outline buttons (레귤러·라지·이전) and slate fills (현금·건너뛰기)
 // never detected, near-white page background blocking the crop flood (ink frame), outline

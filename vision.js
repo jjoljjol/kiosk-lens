@@ -2,7 +2,7 @@
 // Network is only touched through the injected fetchImpl, and only to the
 // selected provider's endpoint built by buildVisionRequest(). No logs, no key storage here.
 
-import { PROVIDERS, buildVisionRequest, extractVisionText, parseVisionResponse } from './app-core.js?v=0.2.8';
+import { PROVIDERS, buildVisionRequest, extractVisionText, parseVisionResponse } from './app-core.js?v=0.2.9';
 
 export const VISION_TIMEOUT_MS = 15000;
 // One request, plus at most one retry when the answer is malformed or the server fails.

@@ -3,10 +3,10 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, maskKey, spokenSummary,
   PROVIDERS, DEFAULT_MODELS, ttsUiState,
-} from './app-core.js?v=0.2.8';
-import { askVision } from './vision.js?v=0.2.8';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.8';
-import { startApp, cancelAi, refreshAiCard, renderDictionary, syncSettingsForm } from './app-part3.js?v=0.2.8';
+} from './app-core.js?v=0.2.9';
+import { askVision } from './vision.js?v=0.2.9';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.9';
+import { startApp, cancelAi, refreshAiCard, renderDictionary, syncSettingsForm } from './app-part3.js?v=0.2.9';
 
 const SETTINGS_KEY = 'kiosk-lens:settings';
 const LEGACY_KEY_STORE = 'kiosk-lens:api-key';
@@ -172,9 +172,9 @@ function applyDisplaySettings() {
 async function loadData() {
   if (state.dict && state.rules) return;
   const [dictRes, extraRes, rulesRes] = await Promise.all([
-    fetch('./data/kiosk-dictionary.json?v=0.2.8'),
-    fetch('./data/kiosk-dictionary-extra.json?v=0.2.8'),
-    fetch('./data/stage-rules.json?v=0.2.8'),
+    fetch('./data/kiosk-dictionary.json?v=0.2.9'),
+    fetch('./data/kiosk-dictionary-extra.json?v=0.2.9'),
+    fetch('./data/stage-rules.json?v=0.2.9'),
   ]);
   if (!dictRes.ok || !extraRes.ok || !rulesRes.ok) throw new Error('data-load-failed');
   const base = await dictRes.json();
