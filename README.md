@@ -33,7 +33,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 
 ## 데이터
 
-- `data/kiosk-dictionary.json` + `data/kiosk-dictionary-extra.json` — 합계 **160개 항목**(앞 94 + 뒤 66), 카테고리 7종(`주문 시작 · 메뉴·옵션 · 결제 · 적립·할인 · 발권·수납 · 신분증 · 공통UI`). 압축(한 줄) JSON을 앱이 시작할 때 합쳐 씁니다.
+- `data/kiosk-dictionary.json`(94개: 주문 시작·메뉴·결제·적립) + `data/kiosk-dictionary-extra.json`(66개: 발권·신분증·공통UI) — 합쳐서 **160개 항목**, 카테고리 7종(`주문 시작 · 메뉴·옵션 · 결제 · 적립·할인 · 발권·수납 · 신분증 · 공통UI`). 앱은 시작 때 두 파일을 합쳐 160개로 씁니다.
   스키마 `{ id, category, label, aliases[], meaning, effect, tip, action: 'press'|'avoid'|'neutral', stageHints[] }`.
   `kiosk-practice/kiosk-terms.js`의 42개 항목은 **같은 id·같은 대표 표기·같은 말투(~해요체)**로 옮기고 대표 항목을 더해 160개로 늘렸습니다.
 - `data/stage-rules.json` — 단계 15종: `start_touch`, `store_type`, `menu_select`, `option_basic`, `option_extra`, `cart_confirm`, `point_confirm`, `pay_method`, `card_receipt`, `done_receipt`, `hospital_checkin`, `hospital_pay`, `civil_doc`, `ticket`, `unknown`(폴백). 각 단계에 `title · guidance · pressNow[] · avoid[] · keywords[] · next`.
@@ -46,7 +46,9 @@ L2 제공사(어댑터 3종, `vision.js`):
 | `app-core.js` | `normalizeOcr`(0↔O, 1/l/I, rn↔m, 전각, 자모 합성), `matchDictionary`(부분 문자열 + 자모 편집거리 + OCR 단어 신뢰도 가중, 상위 N), `detectStage`/`nextStage`/`fallbackStage`, `buildVisionPrompt`, `buildVisionRequest`(3개 제공사), `extractVisionText`, `parseVisionResponse`, `dictValidate`, `stageValidate`, `fitSize`, `maskKey`, `spokenSummary` |
 | `vision.js` | BYOK 어댑터 `askVision({ provider, apiKey, model, imageBase64, mime, fetchImpl, signal, timeoutMs })` — fetch 주입식, 15초 타임아웃, 취소, JSON 실패 1회 재시도 |
 | `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 결과 단어·신뢰도 평탄화 |
-| `app.js` | 해시 라우팅, 카메라, 캔버스 축소·대비 강화, OCR 흐름, 결과 카드, TTS, 사전, 설정, L2 전송. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
+| `app.js` | 상태·라우팅·카메라·TTS·설정 적용·데이터 로드(시작점, `app-part3.js`를 불러 시작) |
+| `app-part2.js` | 캔버스 축소·대비 강화, OCR 분석 흐름, 결과 카드 렌더링, 직접 검색. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
+| `app-part3.js` | BYOK AI 전송·결과 카드, 단어 사전 화면, 설정 화면, 이벤트 연결, 시작(`startApp`) |
 
 ## `vendor/ocr/` (자체 호스팅 고정 · CDN 없음)
 
@@ -54,9 +56,9 @@ L2 제공사(어댑터 3종, `vision.js`):
 |---|---|---|
 | `tesseract.esm.min.js`, `worker.min.js` | tesseract.js | 6.0.1 |
 | `tesseract-core-simd-lstm.wasm.js`, `tesseract-core-lstm.wasm.js` | tesseract.js-core | 6.1.2 |
-| `kor.traineddata.gz` (~1.1MB), `eng.traineddata.gz` (~2.0MB) | tessdata_fast | commit `8741641` (2024-08-01) |
+| `kor.traineddata.gz` (~1.1MB), `eng.traineddata.gz` (~2.0MB) | tessdata_fast | 2026-12-19 스냅샷 |
 
-라이선스 고지 `THIRD-PARTY-NOTICES.md`, 해시 `SHA256SUMS`(CI에서 검증). 합계 약 11MB. 자산은 `tools/vendor-ocr.sh`(고정 버전·고정 커밋 다운로드 + SHA256 검증)로 재현하며, `.github/workflows/vendor-ocr.yml` 이 같은 스크립트를 실행해 커밋합니다.
+라이선스 고지 `THIRD-PARTY-NOTICES.md`, 해시 `SHA256SUMS`(CI에서 검증). 합계 약 11MB.
 
 ## 접근성
 
@@ -68,7 +70,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 ## 프라이버시
 
 - 사진은 서버 저장 0 · 브라우저 메모리에서만 처리하고 결과 화면을 벗어나면 참조 해제. `localStorage`에 사진을 저장하지 않음.
-- L1은 분석 네트워크 호출 0. 앱 로직(`app-core.js`, `ocr.js`, `app.js`)에서 바깥으로 나가는 요청은 없다(같은 출처 JSON 3개 제외). `tests/no-network.test.js`로 강제.
+- L1은 분석 네트워크 호출 0. 앱 로직(`app-core.js`, `ocr.js`, `app.js`, `app-part2.js`, `app-part3.js`)에서 바깥으로 나가는 요청은 없다(같은 출처 JSON 3개 제외). `tests/no-network.test.js`로 강제.
 - L2는 사용자가 키를 넣고 버튼을 누를 때만 선택한 제공사 도메인 1곳으로 1회 전송.
 - 자세한 내용: [privacy.html](./privacy.html) · [terms.html](./terms.html)
 
