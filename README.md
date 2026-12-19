@@ -4,7 +4,7 @@
 
 - 라이브: https://jjoljjol.github.io/kiosk-lens/
 - 집에서 미리 연습하기(짝꿍 앱): https://jjoljjol.github.io/kiosk-practice/
-- 브랜드: AIorSI · 버전 0.2.5 (MVP · Phase 1.5)
+- 브랜드: AIorSI · 버전 0.2.6 (MVP · Phase 1.5)
 - 서버 없음 · 정적 GitHub Pages · 빌드 없음
 
 ## 두 단계 분석 구조
@@ -28,8 +28,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 2. **촬영(`#/capture`)** — 후면 카메라(`getUserMedia`, `facingMode: environment`) 실시간 미리보기 + 가이드 프레임 + 찍기 버튼. 권한 거부·미지원·카메라 없음이면 사진 올리기로 자연 폴백 안내. `<input type="file" accept="image/*" capture="environment">` + 드래그&드롭. 촬영·업로드 즉시 캔버스로 긴 변 최대 1600px 색상 그대로 축소(메모리 전용)하고, OCR 전처리·다중 패스는 `ocr.js`가 맡습니다. 광고 0.
 3. **분석 중** — 진행률 막대, 첫 1회만 엔진을 내려받는다는 안내. 광고 0.
 4. **결과(`#/result`)** — ① 지금 이 화면은? ② 지금 하실 일(가장 큰 카드 + 노란/검정 `지금 이걸` 배지 + 누르지 마세요) ③ 화면에 보이는 버튼들(읽힌 글자 → 쉬운 뜻 → 누르면 일어나는 일 → 팁, 흐릿한 항목은 접힘) ④ 조심하세요 ⑤ `다음엔 뭘 눌러요?` / `다시 찍기` / `단어 사전에서 찾기` / `직접 버튼 이름 입력` 폴백 + 선택적 AI 카드. 글자를 못 읽으면 3갈래 폴백 안내. 사진 미보관. 광고 0.
-5. **단어 사전(`#/dictionary`, `dictionary.html` 리디렉트)** — 카테고리 7종 칩 + 검색 + 항목별 뜻·효과·팁·🔊. 하단에 숨김 광고 자리 1개.
-6. **설정(`#/settings`, `settings.html` 리디렉트)** — 제공사 선택, API 키(마스킹 표시 · 저장 · 삭제), 모델 이름, 음성·화면 설정. 공용 기기 안내.
+5. **단어 사전(`#/dictionary`, `dictionary.html` 리디렉트)** — 카테고리 7종 칩 + 검색 + 항목별 뜻·효과·팁·🔊. 하단에 숨긴 광고 자리 1개. **설정(`#/settings`, `settings.html` 리디렉트)** — 제공사 선택, API 키(마스킹 표시 · 저장 · 삭제), 모델 이름, 음성·화면 설정. 공용 기기 안내.
 
 ## 데이터
 
@@ -45,7 +44,7 @@ L2 제공사(어댑터 3종, `vision.js`):
 |---|---|
 | `app-core.js` | `normalizeOcr`(0↔O, 1/l/I, rn↔m, 전각, 자모 합성), `matchDictionary`(부분 문자열 + 자모 편집거리 + OCR 단어 신뢰도 가중, 상위 N), `detectStage`/`nextStage`/`fallbackStage`, `buildVisionPrompt`, `buildVisionRequest`(3개 제공사), `extractVisionText`, `parseVisionResponse`, `dictValidate`, `stageValidate`, `fitSize`, `maskKey`, `spokenSummary` |
 | `vision.js` | BYOK 어댑터 `askVision({ provider, apiKey, model, imageBase64, mime, fetchImpl, signal, timeoutMs })` — fetch 주입식, 15초 타임아웃, 취소, JSON 실패 1회 재시도 |
-| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 전처리(`buildOcrCanvas`: 휘도 + 2~98% 대비 스트레치, 유채색 픽셀은 최소 채널 `min(R,G,B)` + 반전 패스), 다중 패스 OCR(PSM SINGLE_BLOCK → 필요 시 AUTO 레이아웃 패스, bbox 중복 제거 병합), 결과 단어·신뢰도 평탄화 |
+| `ocr.js` | Tesseract 래퍼 — 첫 사용 시 지연 로딩(`import('./vendor/ocr/tesseract.esm.min.js')`), `createWorker('kor+eng', OEM.LSTM_ONLY, { workerPath, corePath, langPath, workerBlobURL:false, gzip:true })`, 전처리(`buildOcrCanvas`: 휘도 + 2~98% 대비 스트레치, 유채색 픽셀은 최소 채널 `min(R,G,B)` + 반전 패스, 버튼 영역 크롭·빨간 테두리/배지/금액 크롭), 다중 패스 OCR(PSM SINGLE_BLOCK → 필요 시 AUTO 레이아웃 패스 → 버튼 영역 SINGLE_LINE, bbox 중복 제거 병합), 결과 단어·신뢰도 평탄화 |
 | `app.js` | 상태·라우팅·카메라·TTS·설정 적용·데이터 로드(시작점, `app-part3.js`를 불러 시작) |
 | `app-part2.js` | 캔버스 축소(색상 유지), OCR 분석 흐름, 결과 카드 렌더링, 직접 검색. `compressToJpeg(bitmap, maxSide=1024, q=0.8)` 포함 |
 | `app-part3.js` | BYOK AI 전송·결과 카드, 단어 사전 화면, 설정 화면, 이벤트 연결, 시작(`startApp`) |
@@ -102,10 +101,19 @@ node --test                     # 단위 테스트
 - **단계 판정·확신도 정직화(`app-core.js`·`stage-rules.json`)**: ① `신용카드`·`간편결제`·`카드 결제`·`카카오페이`·`네이버페이`·`결제 수단`이 보이면(장바구니가 없으면) 헤더 `결제하기`만으로 `cart_confirm`으로 가지 않고 `pay_method`로 판정합니다. ② `HOT`/`ICE`/`사이즈`/`옵션 선택`/`선택 완료`가 보이면 `option_basic`이며, `option_extra` 키워드에서 단독 `옵션`을 빼고 `지금 이걸`에 없는 `건너뛰기`·`아니오`를 강제로 노출하지 않습니다. ③ `point_confirm`의 `pressNow`는 `건너뛰기`만 표시합니다. ④ `품절`은 OCR에 실제로 읽힐 때만 `누르지 마세요` 주의·설명에 뜹니다(없으면 0건). ⑤ 인식 글자 < 25자 또는 카드 ≤ 2장이면 단계 확신도를 **낮음**으로 내립니다(`buildResult`가 `{textLength, cardCount}` 전달).
 - **사전 보강**: `HOT`·`ICE`, `사이즈`(큰컵 등), `옵션 선택`, `선택 완료`, `딸기라떼`, `신용카드`·`간편결제`·`카카오페이`·`네이버페이`·`삼성페이`·`페이코`·`결제 수단 선택` 별칭, `취소`의 단계 힌트(option_basic·point_confirm) 추가.
 
-## 캐시 버스팅 · Service Worker (v0.2.5)
+## 결제·품절·포인트 화면 보완 (v0.2.6)
 
-- 정적 자산 버전 쿼리 `?v=0.2.5`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
-- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.5`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
+- **빨간 테두리 흰 버튼(`취소`)**: `detectButtonRegions`가 채움 블록 외에 흰/밝은 바탕 + 얇은 빨간 테두리(채움률 < 40%, 테두리 안쪽을 ROI로 크롭) 영역을 `kind:'red-outline'`로 찾습니다. 빨간 글씨/테두리 픽셀을 잉크로 바꾸는 `binarizeRedTextCrop`으로 이진화하고 `SINGLE_LINE(7)`로 읽어 03·05·06의 `취소`를 카드에 올립니다.
+- **작은 빨간 배지(`품절`)**: 면적비 0.05% 이상(최소 변 20px, 채움률 ≥ 40%, 종횡비 완화)의 작은 빨간 고채도 블록을 `kind:'badge'`로 탐지합니다. 배지와 같은 행의 회색 메뉴명(`딸기라떼`)을 배지 부분만 지운 행 크롭(`kind:'badge-row'`, `binarizeDarkTextCrop`)으로 함께 읽습니다. `품절`이 읽히면 같은 행의 메뉴명을 짝지어(`extractSoldOutMenus`) ④ 조심하세요 최상단에 `딸기라떼 — 품절된 메뉴예요. 누를 수 없어요. 다른 메뉴를 고르세요.`를, ② 지금 하실 일에서 품절 메뉴 제외·경고를 표시합니다. 빨간 배지가 보였는데 `품절` 글자가 없으면 단계 확신도를 `높음`에서 `보통`으로 내리고 `빨간 배지가 보여요 — 품절 메뉴가 있는지 확인하세요.`를 안내합니다.
+- **큰 빨간 결제 금액(`12,400원`)**: 흰 바탕의 빨간 글씨 줄기를 `kind:'red-text'` 영역으로 묶어 같은 빨간 잉크 극성으로 크롭·판독합니다. `extractPaymentAmount`가 `총 결제금액`/`결제 금액`/`합계`/`총액` 줄과 그 아래·옆의 `[\d,]{3,}\s*원`을 찾아 ①(화면 요약)·②(지금 하실 일)·③(`총 결제금액` 카드)에 `결제 금액: 12,400원`을 표시합니다. 라벨은 읽혔는데 금액을 못 읽으면 `금액을 못 읽었어요 — 화면의 총 결제금액을 직접 확인하세요.`를 표시합니다.
+- **버튼 크롭 극성 보강**: 채도 픽셀은 가장 어두운 채널 `min(R,G,B)` 기준 밝기로 극성을 판정해 밝은 주황·파랑·노랑 버튼 위 흰 글씨(`간편결제`·`주문하기` 등)가 빠지지 않게 했고, 영역 상한을 14개로 늘려 배지·테두리·금액 영역이 잘리지 않게 했습니다. `총 결제금액`·`결제금액` 별칭을 추가했습니다.
+- **`아니오` 문구 제거**: `point` 항목 설명과 `phone-number` 팁에서 화면에 없는 `아니오`를 빼고 `건너뛰기`만 안내합니다(`아니오`는 실제로 OCR에 잡힐 때만 `answer-no`로 매칭).
+- **회귀 유지**: 01 카트·02 흑백·`card_receipt` 결과는 그대로이며 `tests/regression-pr8.test.js`에 회귀·신규 테스트를 추가했습니다.
+
+## 캐시 버스팅 · Service Worker (v0.2.6)
+
+- 정적 자산 버전 쿼리 `?v=0.2.6`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
+- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.6`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
 - 요청 전략: 앱 셸(HTML·CSS·JS·JSON·매니페스트·아이콘)은 **network-first**(`cache: 'no-cache'`로 재검증, 오프라인일 때만 캐시 폴백 · 내비게이션은 `index.html` 폴백), 대용량 고정 자산 `vendor/ocr/`만 **cache-first**. `vendor/ocr/tesseract.esm.min.js`의 지연 import는 고정 자산이라 쿼리를 붙이지 않습니다.
 
 ## 테스트 구성 (`tests/`)
@@ -114,9 +122,10 @@ node --test                     # 단위 테스트
 - `vision.test.js` — fetch 주입식 어댑터(성공·재시도·실패·타임아웃·취소·키 비노출)
 - `ocr.test.js` — Tesseract 설정·자산 해시·단어 평탄화
 - `no-network.test.js` — L1 fetch/XHR 부재, L2 도메인 제한, 광고 자리, 프라이버시 문구, PWA 자산, 실명·개인정보 부재
-- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.5`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
+- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.6`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
 - `regression-ocr.test.js`·`regression-pr4.test.js` — OCR 매칭 결함 5건, 정적 품절 제거·핵심 카드·`cart_confirm`·가격 추출 회귀
 - `regression-pr6.test.js` — 실제 컬러 버튼 화면(파란 헤더 `주문하기`, 주황 `결제하기`, 회색 `취소`, 빨간 가격 4개) OCR 재현 텍스트·전처리(`grayValue`·`stretchLut`·`hasActionWord`)·다중 패스 병합(`mergeOcrResults`)·가격 파싱(`8,9002!` 등) 회귀
+- `regression-pr8.test.js` — v0.2.6: 빨간 테두리 `취소` 영역(`red-outline`)·소형 빨간 `품절` 배지(`badge`·`badge-row`)·빨간 금액 `12,400원`(`red-text`·`extractPaymentAmount`)·품절 메뉴 경고 문구·빨간 배지 미판독 확신도 강등·`아니오` 문구 미노출·`취소`/`간편결제`/`현금`/`주문하기` 카드 회귀
 - `regression-pr7.test.js` — 6종 화면(01 원본·02 흑백·03 결제·04 옵션·05 진짜 품절·06 적립) 회귀: 영역 감지·반전 이진화·edge shield·bbox 오프셋 병합, 빈약 OCR 확신도 하향, `pay_method` 판정, `option_basic`(건너뛰기·아니오 미노출), 실제 `품절` 탐지, `card_receipt` 샘플 유지, 사전 별칭
 
 ## 라이선스
