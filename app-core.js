@@ -220,6 +220,19 @@ function isBlockedGenericKey(itemId, nk, normText, span) {
     if (['취소', '수단', '방법', '금액', '오류', '실패', '내역'].includes(next)) return true;
     if (['0원', 'o원', '무료'].includes(prev)) return true;
   }
+  // "옵션 선택" is the option-screen header, not the "옵션 추가" (샷·시럽) step.
+  if (itemId === 'option' && nk === '옵션') {
+    const next = tokens[idx + 1] || '';
+    if (next === '선택') return true;
+  }
+  // "선택 완료" / "옵션 선택" / "메뉴 선택" / "선택하세요": 선택 is part of a label or header, not the 담기 button.
+  if (itemId === 'add-to-cart' && nk === '선택') {
+    const prev = tokens[idx - 1] || '';
+    const next = tokens[idx + 1] || '';
+    const tok = tokens[idx] || '';
+    if (next === '완료' || prev === '옵션' || prev === '메뉴') return true;
+    if (tok !== '선택' && tok !== '선택하기') return true;
+  }
   return false;
 }
 
@@ -634,6 +647,13 @@ export function ttsUiState(ttsSupported) {
 // ---------- stage detection ----------
 
 export const STAGE_MIN_SCORE = 0.9;
+// Thin-OCR honesty guard (v0.2.5): with fewer than 25 normalized characters or at most 2 cards
+// the stage confidence is never "high" — it is lowered to "low" so a sparse grayscale read
+// cannot look certain.
+export const THIN_STAGE_TEXT_MIN = 25;
+export const THIN_STAGE_CARDS_MAX = 2;
+// Payment-method signals that make a screen a "pay_method" step rather than a cart confirmation.
+export const PAY_METHOD_SIGNAL_IDS = Object.freeze(['card', 'easy-pay', 'pay-method', 'cash']);
 
 // "누르지 마세요" entries from stage rules may only appear when the exact term is really in the OCR text.
 function avoidEntryTerms(entry) {
@@ -672,8 +692,10 @@ export function fallbackStage(rules) {
  * Returns {stageId, title, guidance, pressNow, avoid, next, confidence, score, matchedIds}.
  * When cart + payment signals are visible, the cart/payment confirmation stage wins over
  * earlier menu-selection stages. "high" confidence needs a clear margin over competing stages.
+ * evidence: optional { textLength, cardCount } from the OCR result; when the reading is thin
+ * (textLength < 25 or cardCount <= 2) the confidence is lowered to "low".
  */
-export function detectStage(matches, rules) {
+export function detectStage(matches, rules, evidence) {
   const stages = Array.isArray(rules) ? rules : (rules && rules.stages) || [];
   const list = Array.isArray(matches) ? matches.filter((m) => m && m.score > 0) : [];
   const fallback = fallbackStage(stages);
@@ -726,6 +748,18 @@ export function detectStage(matches, rules) {
     overridden = true;
   }
 
+  // 결제 수단 선택 화면(신용카드 · 간편결제 · 카드 결제 · 카카오페이 · 네이버페이 · 결제 수단 …):
+  // a header "결제하기" alone must not read as cart confirmation when payment-method buttons are on screen.
+  const payRule = stages.find((s) => s.id === 'pay_method');
+  const paySignals = list.filter((m) => PAY_METHOD_SIGNAL_IDS.includes(m.id) && m.score >= 0.75);
+  const payMethodStrong = paySignals.length >= 2 || paySignals.some((m) => m.id === 'pay-method');
+  if (payRule && !cartSeen && payMethodStrong && best.rule.id !== 'pay_method' && best.rule.id !== 'card_receipt'
+    && orderOf(best.rule) <= orderOf(payRule)) {
+    const pmScored = scored.find((x) => x.rule.id === 'pay_method');
+    best = { rule: payRule, score: pmScored ? pmScored.score : round(1.0 * paySignals.length), anchors: pmScored ? pmScored.anchors : paySignals.length };
+    overridden = true;
+  }
+
   const runnerUp = scored.find((x) => x.rule.id !== best.rule.id);
   const runnerUpScore = runnerUp ? runnerUp.score : 0;
   const margin = runnerUpScore > 0 ? best.score / runnerUpScore : Infinity;
@@ -738,6 +772,12 @@ export function detectStage(matches, rules) {
   const conflictingEarlier = scored.some((x) => x.rule.id !== best.rule.id && orderOf(x.rule) < orderOf(best.rule) && x.score >= 1.0);
   if (conflictingEarlier && confidence === 'high') confidence = 'medium';
   if (overridden && cartSeen && payCtaSeen && confidence === 'low') confidence = 'medium';
+  // Thin OCR honesty: a sparse read (few characters or cards) must never claim high confidence.
+  const textLength = evidence && Number.isFinite(Number(evidence.textLength)) ? Number(evidence.textLength) : null;
+  const cardCount = evidence && Number.isFinite(Number(evidence.cardCount)) ? Number(evidence.cardCount) : null;
+  const thinReading = (textLength != null && textLength < THIN_STAGE_TEXT_MIN)
+    || (cardCount != null && cardCount <= THIN_STAGE_CARDS_MAX);
+  if (thinReading) confidence = 'low';
   return make(best.rule, confidence, best.score, list.map((m) => m.id));
 }
 

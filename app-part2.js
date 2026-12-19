@@ -2,14 +2,14 @@
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
   selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
-} from './app-core.js?v=0.2.4';
-import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.4';
+} from './app-core.js?v=0.2.5';
+import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js?v=0.2.5';
 import {
   CAPTURE_MAX_SIDE, MAX_UPLOAD_BYTES, STAGE_MIN_FUZZY, PRIMARY_SCORE, PRIMARY_CONF, LOW_TEXT_CONF, VISION_MAX_SIDE, VISION_QUALITY,
   state, $, el, speak, stopSpeak, speakButton, loadData, showView, navigate, leaveResult, setCameraStatus, stopCamera, startCamera,
   hasApiKey, getApiKey, providerName, modelFor, customModelFor, saveSettings, applyDisplaySettings,
   writeStore, removeStore, dictItem, categoryName, ttsSupported, loadSettings, routeFromHash, onHashChange, releasePhoto, KEY_STORE,
-} from './app.js?v=0.2.4';
+} from './app.js?v=0.2.5';
 
 // ---------- image processing (canvas, memory only) ----------
 
@@ -88,14 +88,17 @@ function buildResult(ocr) {
   const matches = matchDictionary(text, state.dict, { tokens, topN: 12, minScore: STAGE_MIN_FUZZY });
   const primary = selectPrimaryMatches(matches);
   const blurry = matches.filter((m) => !primary.includes(m));
-  const stage = detectStage(matches, state.rules);
+  const normalizedLength = normalizeOcr(text).length;
+  const lineCount = String(text).split(/\r?\n/).filter((s) => s.trim()).length;
+  // Thin-OCR honesty: sparse readings (few characters or cards) get a lowered stage confidence.
+  const stage = detectStage(matches, state.rules, { textLength: normalizedLength, cardCount: primary.length, lineCount });
   const cart = extractCartInfo(text);
   const payButtonWord = payButtonWordFrom(matches);
   const meanConf = Math.round(Number(ocr && ocr.confidence) || 0);
-  const normalizedLength = normalizeOcr(text).length;
   const lowText = meanConf > 0 && meanConf < LOW_TEXT_CONF && primary.length === 0;
   const noText = (primary.length === 0 && blurry.length === 0) || lowText;
-  return { text, tokens, matches, primary, blurry, stage, cart, payButtonWord, meanConf, normalizedLength, noText, lowText, ocrUnsupported: false, errorNote: '' };
+  const passes = Number.isFinite(Number(ocr && ocr.passes)) ? Number(ocr.passes) : null;
+  return { text, tokens, matches, primary, blurry, stage, cart, payButtonWord, meanConf, normalizedLength, lineCount, passes, noText, lowText, ocrUnsupported: false, errorNote: '' };
 }
 
 async function analyzePhoto(photo) {
@@ -197,7 +200,9 @@ function renderMatchCard(m) {
   const li = el('li');
   const body = el('div', 'btn-body');
   const heading = el('p', 'ocr-text');
-  const shown = m.matched || (item && item.label) || m.id;
+  let shown = m.matched || (item && item.label) || m.id;
+  // OCR text is normalized to lowercase; show an all-caps label (HOT · ICE · QR ...) as written on screen.
+  if (item && item.label && shown && /^[A-Z0-9 .]+$/.test(item.label) && normalizeOcr(shown) === normalizeOcr(item.label)) shown = item.label;
   heading.append(document.createTextNode(`“${shown}”`));
   const action = (item && item.action) || m.action || 'neutral';
   if (item && item.label && item.label !== shown) heading.append(el('span', 'ocr-meta neutral', item.label));
@@ -398,5 +403,5 @@ function runDirectSearch() {
   });
 }
 
-import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.4';
+import { resetAiResult, refreshAiCard } from './app-part3.js?v=0.2.5';
 export { compressToJpeg, loadImageElement, canvasToJpeg, processBitmap, fileToProcessed, setProgress, buildResult, analyzePhoto, takePhoto, handleFile, resultText, ACTION_LABEL, CONF_LABEL, renderMatchCard, renderResult, showNextGuide, runDirectSearch };

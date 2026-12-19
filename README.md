@@ -4,7 +4,7 @@
 
 - 라이브: https://jjoljjol.github.io/kiosk-lens/
 - 집에서 미리 연습하기(짝꿍 앱): https://jjoljjol.github.io/kiosk-practice/
-- 브랜드: AIorSI · 버전 0.2.4 (MVP · Phase 1.5)
+- 브랜드: AIorSI · 버전 0.2.5 (MVP · Phase 1.5)
 - 서버 없음 · 정적 GitHub Pages · 빌드 없음
 
 ## 두 단계 분석 구조
@@ -85,7 +85,7 @@ python3 -m http.server 8080     # http://localhost:8080/
 node --test                     # 단위 테스트
 ```
 
-## OCR 전처리 · 다중 패스 (v0.2.4)
+## OCR 전처리 · 다중 패스 (v0.2.5)
 
 - **Tesseract.js v6 기본 PSM은 `SINGLE_BLOCK(6)`**: 화면 전체를 한 덩어리 글자로만 보고 페이지 레이아웃 분석을 건너뛰어, 색색의 헤더·하단 버튼 줄(파란 바 위 흰 `주문하기`, 주황 버튼 위 흰 `결제하기`, 회색 버튼 `취소`)을 아예 읽지 못했습니다. `recognize()` 호출마다 `tessedit_pageseg_mode`를 명시합니다.
 - **1차 패스(빠름)**: 휘도 + 2%~98% 대비 스트레치(기존과 같은 모양) 이미지를 `SINGLE_BLOCK`으로 읽습니다. 결과에 `결제·주문·취소·확인·다음·이전·처음·시작·건너뛰기·매장·포장·접수·수납·발급·선택` 같은 동작 낱말이 하나도 없을 때만 2차 패스를 돕니다(속도 저하 최소화).
@@ -93,10 +93,19 @@ node --test                     # 단위 테스트
 - **병합**: 두 패스의 줄을 bbox 겹침 비율(50% 이상)으로 맞춰, 1차가 이미 읽은 줄은 버리고 2차에서 새로 찾은 줄(예: `주문하기`, `취소`, `결제하기`)만 더합니다. 그래서 `reviewer_white`(깨끗한 2열 화면)·`kiosk_sample`(`card_receipt`)은 1차 그대로 끝나고, 색 버튼 화면만 2차 패스가 보강합니다.
 - **가격 파싱**: OCR이 빨간 가격의 `원`을 `2!`·`7!`·`2` 등으로 잘못 읽어도(`8,9002!`, `4,5007!`, `2,5002`, `2.500원`), 천 단위 쉼표/점 묶음을 가격으로 읽어 메뉴 카드에 붙입니다. 이름 줄과 가격 줄이 따로 떨어진 경우도 순서대로 짝지어 붙입니다.
 
-## 캐시 버스팅 · Service Worker (v0.2.4)
+## 6종 화면 일반화 · 버튼 영역 패스 (v0.2.5)
 
-- 정적 자산 버전 쿼리 `?v=0.2.4`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
-- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.4`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
+- **원인**: v0.2.4까지는 1차 패스에 `결제`·`주문`·`선택` 같은 동작 낱말이 **하나라도** 있으면 2차 패스를 건너뛰었습니다. 그래서 헤더(`결제하기`·`옵션 선택`·`포인트 적립`)만 읽힌 03~06 화면에서 컬러 버튼 위 흰 글씨(`신용카드`·`간편결제`·`HOT`·`ICE`·`선택 완료`·`품절`)와 회색 `취소`가 통째로 빠졌고, 흑백 사진은 글자가 적은데도 `단계 확신도 높음`이 떴습니다.
+- **버튼 영역 감지(`detectButtonRegions`)**: 원본 컬러 픽셀에서 ① 채도 높은 유색 블록(채널 차이 ≥ 48) ② 중립 회색 버튼 채움(휘도 90~248)을 연결 요소로 찾습니다. 면적 ≥ 0.25%, 가로 ≥ 40px·세로 ≥ 24px, 채움률 ≥ 40%(얇은 테두리·작은 글자 제외), 화면 면적 30%·높이 45% 이하, 큰 것부터 최대 8개.
+- **영역 크롭 → 반전 이진화(`binarizeRegionCrop`)**: 각 영역을 잘라 바깥(테두리에서 닿는 배경)은 흰색으로, 버튼 안은 **어두운 글씨 on 흰 바탕**으로 바꿉니다. 유색/어두운 회색 버튼은 흰 글씨→검정, 밝은 회색 버튼은 검정 글씨→검정(픽셀 밝기 분포로 방향 자동 판별). JPEG 링잉이 버튼 테두리에 검은 프레임을 만들지 않도록 가장자리 6px는 흰색으로 덮습니다(`edgeGuard`). 작은 라벨(높이 90px 미만)은 2배, 나머지는 1.25배로 키워 `SINGLE_LINE(7)`로 읽고, bbox를 원본 좌표로 되돌려(`offsetResult`) 기존 bbox 겹침 병합(`mergeOcrResults`)에 더합니다.
+- **패스 순서·상한**: ① `SINGLE_BLOCK(6)` → ② 1차가 빈약(정규화 25자 미만 또는 2줄 미만)하고 유색 영역이 있으면 영역 패스를 먼저, 아니면 기존 반전 `AUTO(3)` 패스 → ③ 여전히 빈약하거나 동작 낱말이 없으면 반전 `AUTO(3)`/일반 `AUTO(3)`(영역이 없을 때). 1차가 충분해도 유색/회색 버튼 영역이 감지되면(v0.2.4의 `hasActionWord` 차단을 제거) 영역 패스를 1회 더합니다. **추가 패스는 최대 2회(전체 ≤ 3패스)**. 카드·영수증 안내가 이미 읽힌 `card_receipt` 샘플은 영역 패스를 건너뛰어 기존 결과를 그대로 유지합니다(`readsCardReceipt`).
+- **단계 판정·확신도 정직화(`app-core.js`·`stage-rules.json`)**: ① `신용카드`·`간편결제`·`카드 결제`·`카카오페이`·`네이버페이`·`결제 수단`이 보이면(장바구니가 없으면) 헤더 `결제하기`만으로 `cart_confirm`으로 가지 않고 `pay_method`로 판정합니다. ② `HOT`/`ICE`/`사이즈`/`옵션 선택`/`선택 완료`가 보이면 `option_basic`이며, `option_extra` 키워드에서 단독 `옵션`을 빼고 `지금 이걸`에 없는 `건너뛰기`·`아니오`를 강제로 노출하지 않습니다. ③ `point_confirm`의 `pressNow`는 `건너뛰기`만 표시합니다. ④ `품절`은 OCR에 실제로 읽힐 때만 `누르지 마세요` 주의·설명에 뜹니다(없으면 0건). ⑤ 인식 글자 < 25자 또는 카드 ≤ 2장이면 단계 확신도를 **낮음**으로 내립니다(`buildResult`가 `{textLength, cardCount}` 전달).
+- **사전 보강**: `HOT`·`ICE`, `사이즈`(큰컵 등), `옵션 선택`, `선택 완료`, `딸기라떼`, `신용카드`·`간편결제`·`카카오페이`·`네이버페이`·`삼성페이`·`페이코`·`결제 수단 선택` 별칭, `취소`의 단계 힌트(option_basic·point_confirm) 추가.
+
+## 캐시 버스팅 · Service Worker (v0.2.5)
+
+- 정적 자산 버전 쿼리 `?v=0.2.5`: 모든 HTML의 `styles.css`, `index.html`의 `app.js`, ES 모듈 상호 import(`app-core.js`·`app-part2.js`·`app-part3.js`·`vision.js`·`ocr.js`), 같은 출처 데이터 `fetch('./data/*.json')`에 붙입니다. 버전을 올릴 때는 버전 문자열을 함께 바꿉니다.
+- `sw.js` 캐시 이름 `aiorsi-kiosk-lens-v0.2.5`, `install`에서 `self.skipWaiting()`, `activate`에서 구버전 캐시 전부 삭제 + `self.clients.claim()`. 앱을 등록할 때 `updateViaCache: 'none'`으로 `sw.js` 갱신 확인이 HTTP 캐시에 막히지 않게 합니다.
 - 요청 전략: 앱 셸(HTML·CSS·JS·JSON·매니페스트·아이콘)은 **network-first**(`cache: 'no-cache'`로 재검증, 오프라인일 때만 캐시 폴백 · 내비게이션은 `index.html` 폴백), 대용량 고정 자산 `vendor/ocr/`만 **cache-first**. `vendor/ocr/tesseract.esm.min.js`의 지연 import는 고정 자산이라 쿼리를 붙이지 않습니다.
 
 ## 테스트 구성 (`tests/`)
@@ -105,9 +114,10 @@ node --test                     # 단위 테스트
 - `vision.test.js` — fetch 주입식 어댑터(성공·재시도·실패·타임아웃·취소·키 비노출)
 - `ocr.test.js` — Tesseract 설정·자산 해시·단어 평탄화
 - `no-network.test.js` — L1 fetch/XHR 부재, L2 도메인 제한, 광고 자리, 프라이버시 문구, PWA 자산, 실명·개인정보 부재
-- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.4`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
+- `cache-bust.test.js` — 모든 HTML·모듈 import·데이터 fetch의 `?v=0.2.5`, 버전 일치, `sw.js` precache/skipWaiting/clients.claim/구캐시 삭제, 샌드박스에서 network-first·오프라인 폴백·vendor cache-first·교차 출처 미개입 검증
 - `regression-ocr.test.js`·`regression-pr4.test.js` — OCR 매칭 결함 5건, 정적 품절 제거·핵심 카드·`cart_confirm`·가격 추출 회귀
 - `regression-pr6.test.js` — 실제 컬러 버튼 화면(파란 헤더 `주문하기`, 주황 `결제하기`, 회색 `취소`, 빨간 가격 4개) OCR 재현 텍스트·전처리(`grayValue`·`stretchLut`·`hasActionWord`)·다중 패스 병합(`mergeOcrResults`)·가격 파싱(`8,9002!` 등) 회귀
+- `regression-pr7.test.js` — 6종 화면(01 원본·02 흑백·03 결제·04 옵션·05 진짜 품절·06 적립) 회귀: 영역 감지·반전 이진화·edge shield·bbox 오프셋 병합, 빈약 OCR 확신도 하향, `pay_method` 판정, `option_basic`(건너뛰기·아니오 미노출), 실제 `품절` 탐지, `card_receipt` 샘플 유지, 사전 별칭
 
 ## 라이선스
 
