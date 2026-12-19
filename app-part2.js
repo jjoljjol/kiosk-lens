@@ -1,7 +1,7 @@
 // kiosk-lens UI part 2: image processing, OCR analysis, result rendering, AI (BYOK) and events.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
-  selectPrimaryMatches, extractCartInfo, ttsUiState,
+  selectPrimaryMatches, extractCartInfo, ttsUiState, visibleStageAvoids,
 } from './app-core.js';
 import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js';
 import {
@@ -310,20 +310,21 @@ function renderResult() {
   if (r.noText) {
     avoidBox.hidden = true;
   } else {
-    const avoid = [...(st.avoid || [])];
+    // Stage-rule cautions only appear when that exact term is really in the OCR text (no fabricated "품절").
+    const avoid = visibleStageAvoids(st.avoid || [], r.text);
     for (const m of r.matches) {
       const it = dictItem(m.id);
-      if (it && it.action === 'avoid' && !avoid.some((a) => a.includes(it.label))) avoid.push(it.label);
+      if (it && it.action === 'avoid' && visibleStageAvoids([it.label], r.text).length && !avoid.some((a) => a.includes(it.label))) avoid.push(it.label);
     }
-    avoidBox.hidden = false;
     const unique = [...new Set(avoid)];
-    avoidBox.append(el('strong', '', '누르지 마세요'));
-    if (unique.length) {
+    if (!unique.length) {
+      avoidBox.hidden = true;
+    } else {
+      avoidBox.hidden = false;
+      avoidBox.append(el('strong', '', '누르지 마세요'));
       const ul = el('ul');
       for (const a of unique) ul.append(el('li', '', a));
       avoidBox.append(ul);
-    } else {
-      avoidBox.append(el('span', '', ' — 확실하지 않은 버튼은 직원에게 물어보세요.'));
     }
   }
 

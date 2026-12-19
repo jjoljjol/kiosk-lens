@@ -136,7 +136,7 @@ export const CORE_ACTION_ORDER = Object.freeze(['order-button', 'cart', 'cancel'
 const CORE_KEYS = {
   'order-button': ['주문하기', '결제하기'],
   cart: ['장바구니', '주문 확인', '주문내역', '주문 목록'],
-  cancel: ['취소'],
+  cancel: ['취소', '이전', '처음으로', '뒤로'],
 };
 // Menu modifiers that belong to the dish name on the same line (e.g. "햄버거 세트").
 const COMPOUND_MODIFIER_IDS = new Set(['set', 'single']);
@@ -290,31 +290,101 @@ function mergeCompoundResults(results, normText, items) {
   return results.filter((r) => !removed.has(r));
 }
 
-// Attach a price when a line clearly pairs one price with matched names.
+// Price token, tolerant of OCR separator noise ("2,.500원", "8,900 원").
+const PRICE_RE = /\d[\d.,\s]*?\s*원/g;
+
+function formatPrice(raw) {
+  const digits = String(raw == null ? '' : raw).replace(/[^\d]/g, '').replace(/^0+(?=\d)/, '');
+  if (!digits) return '';
+  if (digits.length <= 3) return `${digits}원`;
+  return `${digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}원`;
+}
+
+function findPrices(line) {
+  const out = [];
+  const re = new RegExp(PRICE_RE.source, 'g');
+  let m;
+  while ((m = re.exec(line))) {
+    const price = formatPrice(m[0]);
+    if (price) out.push({ price, index: m.index, end: m.index + m[0].length });
+    if (!m[0].length) re.lastIndex += 1;
+  }
+  return out;
+}
+
+// Attach prices to menu cards from the same line or an adjacent name/price line pair.
 function attachPrices(results, rawText) {
   if (!rawText) return results;
+  const menuItems = results.filter((r) => r.category === 'menu' && r.matched);
+  if (!menuItems.length) return results;
+  const keyOf = (r) => normalizeOcr(r.matched).replace(/\s+/g, '');
   const lines = String(rawText).split(/\r?\n/);
-  for (const line of lines) {
-    const prices = [...line.matchAll(/(\d{1,3}(?:[,. ]\d{3})+|\d+)\s*원/g)];
-    if (!prices.length) continue;
+  const info = lines.map((line) => {
     const lineNorm = normalizeOcr(line).replace(/\s+/g, '');
-    if (!lineNorm) continue;
-    if (prices.length === 1) {
-      const hits = results.filter((r) => r.category === 'menu' && r.matched && lineNorm.includes(normalizeOcr(r.matched).replace(/\s+/g, '')));
-      if (hits.length === 1) hits[0].price = prices[0][0].replace(/\s+/g, '');
+    const prices = findPrices(line);
+    const hits = [];
+    if (lineNorm) {
+      for (const r of menuItems) {
+        const k = keyOf(r);
+        if (!k) continue;
+        const pos = lineNorm.indexOf(k);
+        if (pos >= 0) hits.push({ r, pos });
+      }
+    }
+    hits.sort((a, b) => a.pos - b.pos);
+    return { line, lineNorm, prices, hits: hits.map((h) => h.r) };
+  });
+  const setPrice = (r, price) => { if (r && price && !r.price) r.price = price; };
+
+  // Pass 1: menu name and price on the same OCR line (one or several columns).
+  for (const d of info) {
+    if (!d.prices.length || !d.hits.length) continue;
+    if (d.prices.length === 1 && d.hits.length === 1) {
+      setPrice(d.hits[0], d.prices[0].price);
       continue;
     }
-    let last = 0;
-    const segments = [];
-    for (const pm of prices) {
-      segments.push(line.slice(last, pm.index));
-      last = pm.index + pm[0].length;
+    const used = new Set();
+    let prevEnd = 0;
+    for (let pi = 0; pi < d.prices.length; pi += 1) {
+      const p = d.prices[pi];
+      const seg = normalizeOcr(d.line.slice(prevEnd, p.index)).replace(/\s+/g, '');
+      prevEnd = p.end;
+      if (!seg) continue;
+      const inSeg = d.hits.filter((r) => keyOf(r) && seg.includes(keyOf(r)));
+      if (inSeg.length === 1 && !inSeg[0].price) {
+        setPrice(inSeg[0], p.price);
+        used.add(pi);
+      }
     }
-    for (let i = 0; i < prices.length; i += 1) {
-      const segNorm = normalizeOcr(segments[i]).replace(/\s+/g, '');
-      if (!segNorm) continue;
-      const hits = results.filter((r) => r.category === 'menu' && r.matched && !r.price && segNorm.includes(normalizeOcr(r.matched).replace(/\s+/g, '')));
-      if (hits.length === 1) hits[0].price = prices[i][0].replace(/\s+/g, '');
+    // Fallback when OCR puts all names first and all prices after (e.g. "아메리카노 카페라떼 4,500원 5,000원").
+    if (d.prices.length === d.hits.length) {
+      const remHits = d.hits.filter((r) => !r.price);
+      const remPrices = d.prices.filter((_, i) => !used.has(i));
+      if (remHits.length && remHits.length === remPrices.length) {
+        remHits.forEach((r, k) => setPrice(r, remPrices[k].price));
+      }
+    }
+  }
+
+  // Pass 2: OCR puts a row of names on one line and the prices right below/above as another line.
+  const PAY_LINE_RE = /(장바구니|주문\s*확인|주문내역|주문\s*목록|합계|총\s*금액|총액|결제\s*금액|결제하기|주문하기|취소)/;
+  for (let i = 0; i < info.length; i += 1) {
+    const d = info[i];
+    if (!d.prices.length || d.hits.length || PAY_LINE_RE.test(d.line)) continue;
+    for (const j of [i - 1, i + 1]) {
+      if (j < 0 || j >= info.length) continue;
+      const n = info[j];
+      if (n.prices.length || !n.hits.length) continue;
+      const names = n.hits.filter((r) => !r.price);
+      if (!names.length) continue;
+      if (names.length === d.prices.length) {
+        names.forEach((r, k) => setPrice(r, d.prices[k].price));
+        break;
+      }
+      if (names.length === 1 && d.prices.length === 1) {
+        setPrice(names[0], d.prices[0].price);
+        break;
+      }
     }
   }
   return results;
@@ -447,7 +517,8 @@ export function matchDictionary(text, dict, options = {}) {
       if (!score) continue;
       if (isBlockedGenericKey(item.id, nk, normText, span)) continue;
       conf = confidenceFor(nk);
-      const weighted = score * (0.55 + 0.45 * conf);
+      // Core action buttons (결제하기/주문하기/장바구니/취소 ...) must surface even when OCR token confidence is shaky.
+      const weighted = core ? score : score * (0.55 + 0.45 * conf);
       if (!best || weighted > best.weighted) best = { weighted, matched: matched || key, confidence: conf, span, core };
     }
     if (best && best.weighted >= minScore) {
@@ -469,7 +540,12 @@ export function matchDictionary(text, dict, options = {}) {
   const merged = mergeCompoundResults(results, normText, items);
   attachPrices(merged, rawText);
   merged.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
-  return merged.slice(0, topN);
+  // Core action buttons are never pushed out of the result cap by menu items.
+  const guaranteed = merged.filter((m) => m.core && m.score >= CORE_PRIMARY_SCORE);
+  const rest = merged.filter((m) => !guaranteed.includes(m));
+  const out = [...guaranteed, ...rest.slice(0, Math.max(0, topN - guaranteed.length))];
+  out.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return out;
 }
 
 /**
@@ -481,7 +557,8 @@ export function selectPrimaryMatches(matches, options = {}) {
   const minScore = options.primaryScore == null ? PRIMARY_SCORE : options.primaryScore;
   const minConf = options.primaryConf == null ? PRIMARY_CONF : options.primaryConf;
   const selected = list.filter((m) => {
-    if (m.core) return m.score >= CORE_PRIMARY_SCORE && m.confidence >= CORE_PRIMARY_CONF;
+    // Core action buttons are always included once matched, regardless of the card cap or OCR token confidence.
+    if (m.core) return m.score >= CORE_PRIMARY_SCORE;
     return m.score >= minScore && (m.score >= 0.9 || m.confidence >= minConf);
   });
   const rank = (m) => {
@@ -514,8 +591,8 @@ export function extractCartInfo(text) {
         if (c) count = Number(c[1]);
       }
       if (!amount) {
-        const a = /(\d{1,3}(?:[,. ]\d{3})+|\d+)\s*원/.exec(part);
-        if (a) amount = a[0].replace(/\s+/g, '');
+        const a = findPrices(part)[0];
+        if (a) amount = a.price;
       }
     }
     if (count == null && !amount) count = 0;
@@ -541,6 +618,30 @@ export function ttsUiState(ttsSupported) {
 // ---------- stage detection ----------
 
 export const STAGE_MIN_SCORE = 0.9;
+
+// "누르지 마세요" entries from stage rules may only appear when the exact term is really in the OCR text.
+function avoidEntryTerms(entry) {
+  return String(entry == null ? '' : entry)
+    .replace(/\([^)]*\)/g, ' ')
+    .split(/[·,/]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function exactTermInText(term, hayLower) {
+  const chars = Array.from(toHalfWidth(term).toLowerCase().replace(/\s+/g, ''));
+  if (!chars.length) return false;
+  const re = new RegExp(`(?:^|[^가-힣a-z0-9])${chars.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*')}(?![가-힣a-z0-9])`);
+  return re.test(hayLower);
+}
+
+/** Filter a stage's candidate avoid list to entries actually present in the OCR text. */
+export function visibleStageAvoids(avoidList, rawText) {
+  const list = Array.isArray(avoidList) ? avoidList : [];
+  const hay = toHalfWidth(rawText).toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!hay || !list.length) return [];
+  return list.filter((entry) => avoidEntryTerms(entry).some((term) => exactTermInText(term, hay)));
+}
 
 /** Pick the unknown/fallback stage rule. */
 export function fallbackStage(rules) {
@@ -595,19 +696,18 @@ export function detectStage(matches, rules) {
   }
 
   const orderOf = (rule) => Number(rule.order) || 50;
-  const cartSeen = list.some((m) => m.id === 'cart' && m.score >= 0.75
-    && /(장바구니|주문확인|주문내역|주문목록)/.test(norm(m.matched || '')));
-  const payCtaSeen = list.some((m) => m.id === 'order-button' && m.score >= 0.75
-    && /(주문하기|결제하기)/.test(norm(m.matched || '')));
+  const cartSeen = list.some((m) => m.id === 'cart' && m.score >= 0.75);
+  const payCtaSeen = list.some((m) => m.id === 'order-button' && m.score >= 0.75);
   const totalSeen = list.some((m) => m.id === 'order-total' && m.score >= 0.75);
 
   let best = scored[0];
+  let overridden = false;
   const cartRule = stages.find((s) => s.id === 'cart_confirm');
   const early = best.rule.id !== 'cart_confirm' && cartRule && orderOf(best.rule) < orderOf(cartRule);
-  if (early && ((cartSeen && payCtaSeen) || (cartSeen && totalSeen))) {
+  if (early && cartSeen && (payCtaSeen || totalSeen)) {
     const cartScored = scored.find((x) => x.rule.id === 'cart_confirm');
-    const cartScore = Math.max(cartScored ? cartScored.score : 0, best.score);
-    best = { rule: cartRule, score: cartScore, anchors: cartScored ? cartScored.anchors : 0, overridden: true };
+    best = { rule: cartRule, score: cartScored ? cartScored.score : 1.0, anchors: cartScored ? cartScored.anchors : 1 };
+    overridden = true;
   }
 
   const runnerUp = scored.find((x) => x.rule.id !== best.rule.id);
@@ -618,6 +718,10 @@ export function detectStage(matches, rules) {
   if (best.score >= 2.5 && margin >= 1.25 && strongAnchor) confidence = 'high';
   else if (best.score >= 1.4 && margin >= 1.02) confidence = 'medium';
   else confidence = 'low';
+  // Mixed screens (e.g. many menu items plus a cart bar) are conflicting evidence: never claim "high".
+  const conflictingEarlier = scored.some((x) => x.rule.id !== best.rule.id && orderOf(x.rule) < orderOf(best.rule) && x.score >= 1.0);
+  if (conflictingEarlier && confidence === 'high') confidence = 'medium';
+  if (overridden && cartSeen && payCtaSeen && confidence === 'low') confidence = 'medium';
   return make(best.rule, confidence, best.score, list.map((m) => m.id));
 }
 
