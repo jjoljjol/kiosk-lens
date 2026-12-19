@@ -1,25 +1,30 @@
 <!doctype html>
 <html lang="ko">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>개인정보처리방침 · 카메라로 키오스크 화면 읽어 주는 도우미</title>
-<meta name="description" content="개인정보처리방침 — kiosk-lens">
+<title>개인정보처리방침 · 카메라로 키오스크 화면 읽어 주는 도우미 · AIorSI</title>
+<meta name="description" content="개인정보처리방침 — kiosk-lens는 사진을 서버에 저장하지 않고 브라우저 메모리에서만 처리합니다. 기본 모드는 분석 네트워크 호출이 없고, 고급(AI 전송) 모드는 사용자가 키를 넣고 버튼을 누를 때만 선택한 AI 제공사로 1회 전송합니다.">
 <link rel="canonical" href="https://jjoljjol.github.io/kiosk-lens/privacy.html">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=0.2.0">
 </head><body>
 <header class="site-header"><a class="brand" href="./"><span data-brand>AIorSI</span></a></header>
 <main class="wrap">
 <h1>개인정보처리방침</h1>
 <p class="lead">시행일: 2026-12-19</p>
-<section class="card"><h2>1. 사진 처리 방식</h2>
-<p>kiosk-lens는 서버가 없는 정적 웹앱입니다. 촬영하거나 올린 사진은 서버에 저장되지 않으며 브라우저 메모리에서만 처리됩니다. 기본 모드의 글자 인식(OCR)은 기기 안에서 실행되고 분석을 위한 네트워크 호출이 없습니다. 사진은 <code>localStorage</code>에 저장하지 않습니다.</p></section>
-<section class="card"><h2>2. 고급(AI 전송) 모드</h2>
-<p>사용자가 직접 AI 제공사 키를 넣고 AI에게 묻기를 누를 때만, 축소한 사진 1장이 선택한 제공사의 API로 한 번 전송됩니다. 중개 서버나 프록시는 없습니다. 민감한 화면에는 고급(AI 전송) 모드를 쓰지 마세요. 카드번호·주민번호·얼굴이 보이는 화면은 찍지 마세요.</p></section>
-<section class="card"><h2>3. 저장</h2>
-<p>AI 키와 설정은 사용자의 기기 <code>localStorage</code>에만 저장됩니다. 공용 기기에서는 사용 후 키를 삭제해 주세요. 브라우저에서 언제든 지울 수 있습니다.</p></section>
-<section class="card"><h2>4. 광고</h2>
-<p>이 사이트는 Google AdSense를 사용할 수 있습니다. Google과 제휴사는 쿠키를 사용해 광고를 표시할 수 있습니다. 자세한 내용은 Google 광고 정책을 확인하세요. 광고 자리는 홈과 단어 사전 화면 하단에만 두며, 내용이 없을 때 숨김으로 표시됩니다.</p></section>
-<section class="card"><h2>5. 문의</h2>
+<section class="card"><h2>1. 사진 처리 방식 — 서버 저장 0</h2>
+<p>kiosk-lens는 서버가 없는 정적 웹앱입니다. 촬영하거나 올린 사진은 서버에 저장되지 않으며 브라우저 메모리에서만 처리됩니다. 결과 화면을 벗어나면 사진은 메모리에서 지워집니다. 사진을 <code>localStorage</code>에 저장하지 않습니다.</p></section>
+<section class="card"><h2>2. 기본 모드(L1) — 분석 네트워크 호출 0</h2>
+<p>기본 모드의 글자 인식(OCR)은 기기 안에서 실행됩니다. 분석을 위한 외부 API·추적 호출이 없고, 첫 방문 뒤에는 오프라인(비행기 모드)에서도 동작합니다. 글자 읽기 엔진과 언어 데이터(약 11MB)는 첫 촬영 때 이 사이트(같은 출처)에서 한 번만 내려받아 브라우저에 캐시합니다.</p></section>
+<section class="card"><h2>3. 고급(AI 전송) 모드 — 선택 · BYOK</h2>
+<p>사용자가 직접 AI 제공사(Google Gemini, OpenAI, OpenRouter)의 API 키를 넣고 결과 화면의 “AI에게 자세히 묻기”를 누르고 전송 전 확인 창에서 “보내고 물어보기”를 누를 때만, 긴 변 약 1024px로 줄인 사진 1장이 선택한 제공사로 한 번 전송됩니다. 중개 서버나 프록시는 없으며, 사진은 제공사의 약관·개인정보 정책에 따라 처리됩니다.</p>
+<p><strong>민감한 화면에는 고급(AI 전송) 모드를 쓰지 마세요.</strong> 카드번호·주민번호·얼굴이 보이는 화면은 찍지 말고, 필요하면 직원에게 도움을 요청하세요. AI 제공사를 쓰지 않으면 이 전송은 일어나지 않습니다.</p></section>
+<section class="card"><h2>4. 저장</h2>
+<p>AI 키와 설정(글자 크기, 고대비, 음성 속도와 자동 읽기, 제공사·모델 이름)은 사용자의 기기 <code>localStorage</code>에만 저장됩니다. 키는 화면에 일부만 가려서 표시하며, 설정의 “키 삭제”로 언제든 지울 수 있습니다. 공용 기기에서는 사용 후 키를 삭제해 주세요.</p></section>
+<section class="card"><h2>5. 광고</h2>
+<p>이 사이트는 Google AdSense를 사용할 수 있습니다. Google과 제휴사는 쿠키를 사용해 광고를 표시할 수 있으며, 이때 광고 스크립트가 로드됩니다. 광고 자리는 홈과 단어 사전 화면 하단에만 두며, 내용이 없을 때 숨김으로 표시됩니다. 촬영·분석·결과 안내 화면에는 광고가 없습니다.</p></section>
+<section class="card"><h2>6. 안내의 한계</h2>
+<p>이 앱의 안내는 연습용·참고용입니다. 실제 결제·발급·진료 내용은 키오스크 화면과 직원에게 확인하세요. 얼굴·신분증 자동 모자이크 기능은 없습니다.</p></section>
+<section class="card"><h2>7. 문의</h2>
 <p>개인정보 관련 문의는 <a href="https://github.com/jjoljjol/kiosk-lens/issues">GitHub 이슈</a>로 남겨 주세요.</p></section>
 </main>
 <footer class="site-footer"><p><span data-brand>AIorSI</span> · <a href="./index.html">홈</a> · <a href="./terms.html">이용약관</a></p></footer>

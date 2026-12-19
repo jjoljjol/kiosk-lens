@@ -1,0 +1,35 @@
+name: vendor-ocr
+
+# L1 OCR 자산(vendor/ocr/*)을 고정 버전 소스에서 재현해 커밋한다.
+# 소스·버전·해시는 tools/vendor-ocr.sh 와 vendor/ocr/SHA256SUMS 에 고정되어 있다.
+on:
+  push:
+    branches: [freebuff/kiosk-lens-mvp]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vendor-ocr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned OCR assets and verify SHA256
+        run: bash tools/vendor-ocr.sh
+      - name: Commit vendored assets if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor/ocr
+          if git diff --cached --quiet; then
+            echo "vendor/ocr is already up to date"
+          else
+            git commit -m "(kiosk-lens) chore: vendor pinned OCR assets [#20]"
+            git push
+          fi

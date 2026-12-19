@@ -1,8 +1,9 @@
 {
   "name": "카메라로 키오스크 화면 읽어 주는 도우미 · AIorSI",
   "short_name": "키오스크 렌즈",
-  "description": "Point your phone camera at any kiosk screen and get a plain-language, voice-read guide to what each button means and what to press next — OCR runs in your browser, no account, no server.",
+  "description": "키오스크 화면을 찍으면 브라우저 안에서 글자를 읽어 버튼의 뜻과 지금 누를 것을 큰 글씨·음성으로 알려 드려요. AI 키 없이 오프라인 동작, 사진 서버 저장 0.",
   "lang": "ko",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
