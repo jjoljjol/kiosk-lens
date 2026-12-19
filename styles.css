@@ -81,6 +81,8 @@ h2{font-size:1.02rem;line-height:1.35;margin:0 0 .55rem;display:flex;align-items
 .analyze-status{font-size:1rem;font-weight:800;margin:.3rem 0}
 
 /* ── result ── */
+.cart-summary{margin:.6rem 0 .2rem;padding:.6rem .75rem;border-radius:10px;background:#ecfdf5;border:2px solid #34d399;font-weight:800}
+.price{margin:.25rem 0 0;font-weight:800;color:var(--brand)}
 .tts-bar{display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:.4rem .5rem;margin:.5rem 0 .8rem}
 .check.small{display:inline-flex;align-items:center;gap:.3rem;font-size:.74rem;font-weight:700;min-height:56px;padding:0 .2rem;cursor:pointer}
 .check input{width:1.25rem;height:1.25rem;accent-color:var(--brand)}
@@ -163,6 +165,10 @@ html[data-contrast="high"] .notice-banner,html[data-contrast="high"] .warn-card{
 html[data-contrast="high"] .badge-now{background:#facc15;color:#000}
 html[data-contrast="high"] .progress{background:#111827}
 
+@media (max-width:700px){
+  /* Let the top bar scroll away on small screens so it never covers the text. */
+  .site-header{position:static}
+}
 @media (max-width:420px){
   .wrap{padding:.8rem .7rem 1.8rem}
   .card{padding:.8rem .75rem}

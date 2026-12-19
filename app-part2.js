@@ -1,6 +1,7 @@
 // kiosk-lens UI part 2: image processing, OCR analysis, result rendering, AI (BYOK) and events.
 import {
   BRAND, formatPageTitle, normalizeOcr, matchDictionary, detectStage, nextStage, fitSize, spokenSummary,
+  selectPrimaryMatches, extractCartInfo, ttsUiState,
 } from './app-core.js';
 import { isOcrSupported, recognizeImage, setOcrProgressListener } from './ocr.js';
 import {
@@ -113,18 +114,26 @@ function setProgress(pct, text) {
   if (text && $('analyze-status')) $('analyze-status').textContent = text;
 }
 
+function payButtonWordFrom(matches) {
+  const hit = matches.find((m) => m.id === 'order-button' && /(결제하기|주문하기)/.test((m.matched || '').replace(/\s+/g, '')));
+  if (!hit) return '';
+  return (hit.matched || '').includes('결제하기') ? '결제하기' : '주문하기';
+}
+
 function buildResult(ocr) {
   const text = (ocr && ocr.text) || '';
   const tokens = (ocr && ocr.tokens) || [];
   const matches = matchDictionary(text, state.dict, { tokens, topN: 12, minScore: STAGE_MIN_FUZZY });
-  const primary = matches.filter((m) => m.score >= PRIMARY_SCORE && (m.score >= 0.9 || m.confidence >= PRIMARY_CONF));
+  const primary = selectPrimaryMatches(matches);
   const blurry = matches.filter((m) => !primary.includes(m));
   const stage = detectStage(matches, state.rules);
+  const cart = extractCartInfo(text);
+  const payButtonWord = payButtonWordFrom(matches);
   const meanConf = Math.round(Number(ocr && ocr.confidence) || 0);
   const normalizedLength = normalizeOcr(text).length;
   const lowText = meanConf > 0 && meanConf < LOW_TEXT_CONF && primary.length === 0;
   const noText = (primary.length === 0 && blurry.length === 0) || lowText;
-  return { text, tokens, matches, primary, blurry, stage, meanConf, normalizedLength, noText, lowText, ocrUnsupported: false, errorNote: '' };
+  return { text, tokens, matches, primary, blurry, stage, cart, payButtonWord, meanConf, normalizedLength, noText, lowText, ocrUnsupported: false, errorNote: '' };
 }
 
 async function analyzePhoto(photo) {
@@ -209,7 +218,13 @@ async function handleFile(file) {
 function resultText(result) {
   if (!result) return '';
   if (result.noText) return '글자를 못 읽었어요. 화면을 가까이 밝게 다시 찍어 보세요. 아래에서 버튼 이름을 직접 적어 찾을 수도 있어요.';
-  return spokenSummary(result.stage);
+  const base = spokenSummary(result.stage);
+  if (result.cart) {
+    const cta = result.payButtonWord || '결제하기';
+    const detail = result.cart.text ? ` ${result.cart.text}.` : '';
+    return `${base} 장바구니에 담은 내용을 확인한 뒤 ${cta}를 누르세요.${detail}`.trim();
+  }
+  return base;
 }
 
 const ACTION_LABEL = { press: '누르기', avoid: '누르지 마세요', neutral: '알아 두세요' };
@@ -227,12 +242,20 @@ function renderMatchCard(m) {
   body.append(heading);
   if (item) {
     body.append(el('span', `ocr-meta ${action}`, ACTION_LABEL[action] || ''));
-    body.append(el('p', 'meaning', item.meaning));
+    if (m.price) body.append(el('p', 'price', `가격: ${m.price}`));
+    // Show the button that is actually on screen (결제하기 vs 주문하기) instead of assuming one.
+    let meaning = item.meaning;
+    if (m.id === 'cart' && state.result && state.result.payButtonWord) {
+      meaning = meaning.replace('"결제하기" 또는 "주문하기"', `"${state.result.payButtonWord}"`);
+    }
+    body.append(el('p', 'meaning', meaning));
     body.append(el('p', 'effect', `누르면: ${item.effect}`));
     if (item.tip) body.append(el('p', 'tip', `팁: ${item.tip}`));
-    li.append(body, speakButton(`${item.label}. ${item.meaning} ${item.effect}${item.tip ? ' ' + item.tip : ''}`));
+    const sb = speakButton(`${item.label}. ${m.price ? '가격 ' + m.price + '. ' : ''}${meaning} ${item.effect}${item.tip ? ' ' + item.tip : ''}`);
+    if (sb) li.append(body, sb); else li.append(body);
   } else {
-    li.append(body, speakButton(shown));
+    const sb = speakButton(shown);
+    if (sb) li.append(body, sb); else li.append(body);
   }
   return li;
 }
@@ -256,6 +279,18 @@ function renderResult() {
     if (steps) steps.hidden = true;
     meta.textContent = `읽은 글자 ${r.normalizedLength}자 · 글자 신뢰도 ${r.meanConf}% · 단계 확신도 ${CONF_LABEL[st.confidence] || st.confidence}`;
   }
+  const cartSummary = $('cart-summary');
+  if (cartSummary) {
+    if (!r.noText && r.cart) {
+      const cta = r.payButtonWord || '결제하기';
+      const detail = r.cart.text ? `(${r.cart.text})` : '';
+      cartSummary.textContent = `장바구니에 담은 내용${detail}을 확인한 뒤 "${cta}"를 누르세요.`;
+      cartSummary.hidden = false;
+    } else {
+      cartSummary.textContent = '';
+      cartSummary.hidden = true;
+    }
+  }
 
   // ② 지금 하실 일
   const nowList = $('now-list');
@@ -266,7 +301,8 @@ function renderResult() {
     if (idx === 0) li.append(el('span', 'badge-now', '지금 이걸'));
     else li.append(el('span', 'num', String(idx + 1)));
     li.append(el('span', 'now-text', text));
-    li.append(speakButton(text));
+    const nowSb = speakButton(text);
+    if (nowSb) li.append(nowSb);
     nowList.append(li);
   });
   const avoidBox = $('now-avoid');
@@ -321,9 +357,10 @@ function renderResult() {
   const guide = $('next-guide');
   guide.hidden = true;
   guide.textContent = '';
+  const ttsUi = ttsUiState(ttsSupported);
   const ttsBar = $('tts-bar');
-  if (ttsBar) ttsBar.hidden = !ttsSupported;
-  if ($('tts-unsupported')) $('tts-unsupported').hidden = ttsSupported;
+  if (ttsBar) ttsBar.hidden = ttsUi.barHidden;
+  if ($('tts-unsupported')) $('tts-unsupported').hidden = !ttsUi.hintVisible;
   if ($('tts-slow')) $('tts-slow').checked = state.settings.slow;
   if ($('tts-auto')) $('tts-auto').checked = state.settings.autoRead;
   const direct = $('direct-search');
@@ -391,7 +428,8 @@ function runDirectSearch() {
     const body = el('div', 'btn-body');
     body.append(el('p', 'ocr-text', `“${item.label}”`), el('p', 'meaning', item.meaning), el('p', 'effect', `누르면: ${item.effect}`));
     if (item.tip) body.append(el('p', 'tip', `팁: ${item.tip}`));
-    li.append(body, speakButton(`${item.label}. ${item.meaning} ${item.effect}`));
+    const directSb = speakButton(`${item.label}. ${item.meaning} ${item.effect}`);
+    if (directSb) li.append(body, directSb); else li.append(body);
     out.append(li);
     if (idx === 0) speak(`${item.label}. ${item.meaning} ${item.effect}`);
   });

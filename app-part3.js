@@ -203,7 +203,8 @@ function renderDictionary() {
     const meta = el('p', 'hint');
     meta.append(el('span', 'chip', categoryName(it.category)), document.createTextNode(` · ${ACTION_LABEL[it.action] || ''}`));
     wrap.append(meta);
-    head.append(wrap, speakButton(`${it.label}. ${it.meaning} ${it.effect}`));
+    const sb = speakButton(`${it.label}. ${it.meaning} ${it.effect}`);
+    if (sb) head.append(wrap, sb); else head.append(wrap);
     li.append(head, el('p', 'dict-mean', it.meaning), el('p', 'dict-effect', `누르면: ${it.effect}`));
     if (it.tip) li.append(el('p', 'dict-tip', `팁: ${it.tip}`));
     list.append(li);
