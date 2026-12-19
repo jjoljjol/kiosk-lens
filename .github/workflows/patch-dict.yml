@@ -1,0 +1,46 @@
+name: patch-dict
+
+on:
+  push:
+    paths:
+      - '.github/workflows/patch-dict.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: freebuff/kiosk-lens-v0.2.6
+      - name: Patch dictionary wording
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const p = 'data/kiosk-dictionary.json';
+          const d = JSON.parse(fs.readFileSync(p, 'utf8'));
+          for (const it of d.items) {
+            if (it.id === 'order-total') {
+              for (const k of ['총 결제금액', '총 결제 금액', '결제금액']) {
+                if (!it.aliases.includes(k)) it.aliases.push(k);
+              }
+            }
+            if (it.id === 'point') {
+              it.meaning = it.meaning.replace('"건너뛰기"나 "아니오"를 누르면 돼요.', '"건너뛰기"를 누르면 돼요.');
+            }
+            if (it.id === 'phone-number') {
+              it.tip = it.tip.replace('건너뛰기나 아니오를 누르세요.', '건너뛰기를 누르세요.');
+            }
+          }
+          fs.writeFileSync(p, JSON.stringify(d));
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/kiosk-dictionary.json
+          if git diff --cached --quiet; then echo "dictionary already patched"; else git commit -m "(kiosk-lens) fix: remove screen-absent 아니오 wording and add 결제금액 aliases in dictionary [#20]"; git push; fi
+          git rm .github/workflows/patch-dict.yml
+          git commit -m "(kiosk-lens) chore: remove one-off dictionary patch workflow [#20]"
+          git push
